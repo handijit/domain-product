@@ -1,0 +1,363 @@
+import { searchText, uniqueKey } from "@handijitcom/data";
+import {
+  COMMON_COLUMNS_SQL,
+  migrateModule,
+  moduleSchemaVersion,
+  SEARCH_COLUMN_SQL,
+} from "@handijitcom/data/sqlite";
+import { searchIndexTableSql } from "@handijitcom/data/node";
+import type {
+  ModuleStep,
+  SqlConnection,
+  Transaction,
+} from "@handijitcom/data/sqlite";
+
+import { SEED_AXES, SYSTEM_UNITS } from "@handijitcom/domain-product";
+
+import { SEED_IDS } from "./fixed-ids";
+
+/**
+ * The module's tables (data contract 1.1; declared in `PRODUCT_TABLES`).
+ *
+ * - Every table but the index carries the common columns: a UUIDv7 `id`, `version`, ISO 8601
+ *   `created_at` and `updated_at`, `deleted_at` for a soft delete. Codes, stock codes, barcodes,
+ *   unit symbols and axis names are unique among live rows through their folded keys
+ *   (`uniqueKey`), never `COLLATE NOCASE`.
+ * - Quantities are `Qty4` (a product unit's `factor`), prices `Price4`, the VAT rate `Pct2`.
+ * - A product's, a group's and a price list's `name_sort` is the name's Turkish sort key
+ *   (`@handijitcom/tr`'s `sortKeyTr`, whose binary order is `compareTr`'s): the product list
+ *   walks `(name_sort, id)`, a group's children come in `(name_sort, id)` order.
+ * - A product's `parts_changes` counts the writes that changed only its parts (variants, units,
+ *   barcodes, codes, axes): each one moves the card's `version`, so a card read before is
+ *   refused (`VERSION_CONFLICT`) instead of writing over them.
+ * - A product's taxes and price terms: whether its prices include VAT, their ISO 4217 currency,
+ *   whether stock is kept (never for a service), the ÖTV (`otv_kind` `percent` with `otv_rate`
+ *   `Pct2`, or `fixed` with `otv_per_unit` `Price4`; GİB's four-digit `otv_code`), GİB's
+ *   withholding and exemption codes and the stopaj rate. No CHECK ties two columns together: a
+ *   sync merges field by field, and the service reads a half-merged ÖTV as none.
+ * - Price lists (`price` `Price4` per base unit, `min_quantity` `Qty4`, `discount_rate` `Pct2`,
+ *   the list's and the line's days); a list's name is unique among live lists.
+ * - A product code's `kind` and a product's `serial_format` have no CHECK: a sector package adds
+ *   its own (`createProductService`'s `codeKinds` and `serialFormats`, motor §4.13) without a
+ *   migration, and the service checks every write against the built-in list plus those.
+ * - Supplier and account references are polymorphic (`supplier_type`, `supplier_id`:
+ *   `party.account`), since `@handijitcom/domain-party` is not a dependency of this module.
+ * - `product_product_fts` is `@handijitcom/data`'s search index table (`searchIndexTableSql`) of
+ *   each product's folded words, keyed by
+ *   `product_search_row.rowid` (an explicit integer key a `VACUUM` keeps; a table's implicit rowid
+ *   it may renumber).
+ */
+const PRODUCT_SCHEMA_SQL = `
+CREATE TABLE product_unit (
+  ${COMMON_COLUMNS_SQL},
+  name TEXT NOT NULL,
+  symbol TEXT NOT NULL,
+  symbol_key TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('count', 'weight', 'length', 'area', 'volume', 'package', 'time')),
+  decimals INTEGER NOT NULL DEFAULT 0 CHECK (decimals BETWEEN 0 AND 4),
+  is_system INTEGER NOT NULL DEFAULT 0 CHECK (is_system IN (0, 1)),
+  sort INTEGER NOT NULL DEFAULT 0
+);
+CREATE UNIQUE INDEX product_unit_symbol_idx ON product_unit (symbol_key) WHERE deleted_at IS NULL;
+
+CREATE TABLE product_group (
+  ${COMMON_COLUMNS_SQL},
+  parent_id TEXT REFERENCES product_group (id),
+  name TEXT NOT NULL,
+  name_sort TEXT NOT NULL DEFAULT '',
+  code TEXT,
+  sort INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX product_group_parent_idx ON product_group (parent_id, name_sort, id);
+
+CREATE TABLE product_axis (
+  ${COMMON_COLUMNS_SQL},
+  name TEXT NOT NULL,
+  name_key TEXT NOT NULL,
+  sort INTEGER NOT NULL DEFAULT 0
+);
+CREATE UNIQUE INDEX product_axis_name_idx ON product_axis (name_key) WHERE deleted_at IS NULL;
+
+CREATE TABLE product_axis_value (
+  ${COMMON_COLUMNS_SQL},
+  axis_id TEXT NOT NULL REFERENCES product_axis (id),
+  value TEXT NOT NULL,
+  value_key TEXT NOT NULL,
+  short_code TEXT NOT NULL DEFAULT '',
+  sort INTEGER NOT NULL DEFAULT 0
+);
+CREATE UNIQUE INDEX product_axis_value_key_idx ON product_axis_value (axis_id, value_key) WHERE deleted_at IS NULL;
+
+CREATE TABLE product_product (
+  ${COMMON_COLUMNS_SQL},
+  code TEXT NOT NULL,
+  code_key TEXT NOT NULL,
+  name TEXT NOT NULL,
+  name_sort TEXT NOT NULL DEFAULT '',
+  group_id TEXT REFERENCES product_group (id),
+  brand TEXT NOT NULL DEFAULT '',
+  kind TEXT NOT NULL DEFAULT 'stock' CHECK (kind IN ('stock', 'consumable', 'asset', 'service')),
+  base_unit_id TEXT NOT NULL REFERENCES product_unit (id),
+  tracking TEXT NOT NULL DEFAULT 'none' CHECK (tracking IN ('none', 'lot', 'serial')),
+  expiry_kind TEXT NOT NULL DEFAULT 'none' CHECK (expiry_kind IN ('none', 'use_by', 'best_before', 'shelf_life')),
+  shelf_life_days INTEGER CHECK (shelf_life_days IS NULL OR shelf_life_days >= 0),
+  issue_rule TEXT NOT NULL DEFAULT 'fefo' CHECK (issue_rule IN ('fefo', 'fifo', 'free')),
+  serial_format TEXT NOT NULL DEFAULT 'free',
+  has_variants INTEGER NOT NULL DEFAULT 0 CHECK (has_variants IN (0, 1)),
+  vat_rate INTEGER NOT NULL DEFAULT 2000 CHECK (vat_rate BETWEEN 0 AND 10000),
+  vat_inclusive INTEGER NOT NULL DEFAULT 0 CHECK (vat_inclusive IN (0, 1)),
+  currency TEXT NOT NULL DEFAULT 'TRY' CHECK (length(currency) BETWEEN 3 AND 8) CHECK (currency = upper(currency)),
+  track_stock INTEGER NOT NULL DEFAULT 1 CHECK (track_stock IN (0, 1)),
+  otv_kind TEXT CHECK (otv_kind IS NULL OR otv_kind IN ('percent', 'fixed')),
+  otv_rate INTEGER CHECK (otv_rate IS NULL OR otv_rate >= 0),
+  otv_per_unit INTEGER CHECK (otv_per_unit IS NULL OR otv_per_unit >= 0),
+  otv_code TEXT,
+  withholding_code TEXT,
+  exemption_code TEXT,
+  withholding_tax_rate INTEGER CHECK (withholding_tax_rate IS NULL OR withholding_tax_rate BETWEEN 0 AND 10000),
+  weight_g INTEGER CHECK (weight_g IS NULL OR weight_g >= 0),
+  description TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'passive')),
+  ozel TEXT NOT NULL DEFAULT '{}',
+  ozel_search TEXT NOT NULL DEFAULT '',
+  parts_changes INTEGER NOT NULL DEFAULT 0 CHECK (parts_changes >= 0),
+  ${SEARCH_COLUMN_SQL}
+);
+CREATE UNIQUE INDEX product_product_code_idx ON product_product (code_key) WHERE deleted_at IS NULL;
+CREATE INDEX product_product_name_sort_idx ON product_product (name_sort, id) WHERE deleted_at IS NULL;
+CREATE INDEX product_product_updated_idx ON product_product (updated_at, id) WHERE deleted_at IS NULL;
+CREATE INDEX product_product_group_idx ON product_product (group_id) WHERE deleted_at IS NULL;
+CREATE INDEX product_product_base_unit_idx ON product_product (base_unit_id);
+
+CREATE TABLE product_product_axis (
+  ${COMMON_COLUMNS_SQL},
+  product_id TEXT NOT NULL REFERENCES product_product (id),
+  axis_id TEXT NOT NULL REFERENCES product_axis (id),
+  sort INTEGER NOT NULL DEFAULT 0
+);
+CREATE UNIQUE INDEX product_product_axis_idx ON product_product_axis (product_id, axis_id) WHERE deleted_at IS NULL;
+CREATE INDEX product_product_axis_axis_idx ON product_product_axis (axis_id);
+
+CREATE TABLE product_variant (
+  ${COMMON_COLUMNS_SQL},
+  product_id TEXT NOT NULL REFERENCES product_product (id),
+  sku TEXT NOT NULL,
+  sku_key TEXT NOT NULL,
+  label TEXT NOT NULL DEFAULT '',
+  axis_values TEXT NOT NULL DEFAULT '{}',
+  purchase_price INTEGER CHECK (purchase_price IS NULL OR purchase_price >= 0),
+  sale_price INTEGER CHECK (sale_price IS NULL OR sale_price >= 0),
+  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'passive')),
+  sort INTEGER NOT NULL DEFAULT 0
+);
+CREATE UNIQUE INDEX product_variant_sku_idx ON product_variant (sku_key) WHERE deleted_at IS NULL;
+CREATE INDEX product_variant_product_idx ON product_variant (product_id, sort);
+
+CREATE TABLE product_product_unit (
+  ${COMMON_COLUMNS_SQL},
+  product_id TEXT NOT NULL REFERENCES product_product (id),
+  unit_id TEXT NOT NULL REFERENCES product_unit (id),
+  factor INTEGER NOT NULL CHECK (factor > 0),
+  is_purchase_default INTEGER NOT NULL DEFAULT 0 CHECK (is_purchase_default IN (0, 1)),
+  is_sale_default INTEGER NOT NULL DEFAULT 0 CHECK (is_sale_default IN (0, 1))
+);
+CREATE UNIQUE INDEX product_product_unit_idx ON product_product_unit (product_id, unit_id) WHERE deleted_at IS NULL;
+CREATE INDEX product_product_unit_unit_idx ON product_product_unit (unit_id);
+
+CREATE TABLE product_barcode (
+  ${COMMON_COLUMNS_SQL},
+  code TEXT NOT NULL,
+  code_key TEXT NOT NULL,
+  variant_id TEXT NOT NULL REFERENCES product_variant (id),
+  product_unit_id TEXT REFERENCES product_product_unit (id),
+  kind TEXT NOT NULL DEFAULT 'manufacturer' CHECK (kind IN ('manufacturer', 'supplier', 'internal', 'scale')),
+  supplier_type TEXT CHECK (supplier_type IS NULL OR supplier_type = 'party.account'),
+  supplier_id TEXT,
+  CHECK ((supplier_type IS NULL) = (supplier_id IS NULL))
+);
+CREATE UNIQUE INDEX product_barcode_code_idx ON product_barcode (code_key) WHERE deleted_at IS NULL;
+CREATE INDEX product_barcode_variant_idx ON product_barcode (variant_id);
+
+CREATE TABLE product_product_code (
+  ${COMMON_COLUMNS_SQL},
+  product_id TEXT NOT NULL REFERENCES product_product (id),
+  kind TEXT NOT NULL,
+  code TEXT NOT NULL,
+  code_key TEXT NOT NULL,
+  note TEXT NOT NULL DEFAULT '',
+  account_type TEXT CHECK (account_type IS NULL OR account_type = 'party.account'),
+  account_id TEXT,
+  CHECK ((account_type IS NULL) = (account_id IS NULL))
+);
+CREATE INDEX product_product_code_key_idx ON product_product_code (code_key) WHERE deleted_at IS NULL;
+CREATE INDEX product_product_code_product_idx ON product_product_code (product_id);
+
+CREATE TABLE product_supplier_item (
+  ${COMMON_COLUMNS_SQL},
+  supplier_type TEXT CHECK (supplier_type IS NULL OR supplier_type = 'party.account'),
+  supplier_id TEXT,
+  kind TEXT NOT NULL CHECK (kind IN ('seller-code', 'name')),
+  code TEXT NOT NULL,
+  code_key TEXT NOT NULL,
+  variant_id TEXT NOT NULL REFERENCES product_variant (id),
+  product_unit_id TEXT REFERENCES product_product_unit (id),
+  CHECK ((supplier_type IS NULL) = (supplier_id IS NULL))
+);
+CREATE UNIQUE INDEX product_supplier_item_idx ON product_supplier_item (ifnull(supplier_id, ''), kind, code_key) WHERE deleted_at IS NULL;
+CREATE INDEX product_supplier_item_variant_idx ON product_supplier_item (variant_id);
+
+CREATE TABLE product_unit_alias (
+  ${COMMON_COLUMNS_SQL},
+  unit_code TEXT NOT NULL,
+  unit_code_key TEXT NOT NULL,
+  unit_id TEXT NOT NULL REFERENCES product_unit (id)
+);
+CREATE UNIQUE INDEX product_unit_alias_idx ON product_unit_alias (unit_code_key) WHERE deleted_at IS NULL;
+
+CREATE TABLE product_price_list (
+  ${COMMON_COLUMNS_SQL},
+  name TEXT NOT NULL,
+  name_key TEXT NOT NULL,
+  name_sort TEXT NOT NULL DEFAULT '',
+  currency TEXT NOT NULL DEFAULT 'TRY' CHECK (length(currency) BETWEEN 3 AND 8) CHECK (currency = upper(currency)),
+  vat_inclusive INTEGER NOT NULL DEFAULT 0 CHECK (vat_inclusive IN (0, 1)),
+  valid_from TEXT CHECK (valid_from IS NULL OR length(valid_from) = 10),
+  valid_to TEXT CHECK (valid_to IS NULL OR length(valid_to) = 10),
+  ${SEARCH_COLUMN_SQL}
+);
+CREATE UNIQUE INDEX product_price_list_name_idx ON product_price_list (name_key) WHERE deleted_at IS NULL;
+CREATE INDEX product_price_list_name_sort_idx ON product_price_list (name_sort, id) WHERE deleted_at IS NULL;
+
+CREATE TABLE product_price_list_line (
+  ${COMMON_COLUMNS_SQL},
+  price_list_id TEXT NOT NULL REFERENCES product_price_list (id),
+  product_id TEXT NOT NULL REFERENCES product_product (id),
+  price INTEGER NOT NULL CHECK (price >= 0),
+  min_quantity INTEGER NOT NULL DEFAULT 0 CHECK (min_quantity >= 0),
+  discount_rate INTEGER NOT NULL DEFAULT 0 CHECK (discount_rate BETWEEN 0 AND 10000),
+  valid_from TEXT CHECK (valid_from IS NULL OR length(valid_from) = 10),
+  valid_to TEXT CHECK (valid_to IS NULL OR length(valid_to) = 10)
+);
+CREATE INDEX product_price_list_line_list_idx ON product_price_list_line (price_list_id, product_id, min_quantity) WHERE deleted_at IS NULL;
+CREATE INDEX product_price_list_line_product_idx ON product_price_list_line (product_id);
+
+CREATE TABLE product_search_row (
+  rowid INTEGER PRIMARY KEY,
+  product_id TEXT NOT NULL UNIQUE
+);
+
+${searchIndexTableSql("product_product_fts")};
+`;
+
+/**
+ * The instant of every shipped row: the same in every file (UUIDv7 time 0), so two files that
+ * hold the same shipped row hold it byte for byte.
+ */
+const SEED_AT = "1970-01-01T00:00:00.000Z";
+
+/** The shipped units, axes and axis values, with their fixed ids (stock extraction SÇ8). */
+const seedRows: ModuleStep = (db) => {
+  const unit = db.prepare(
+    `INSERT INTO product_unit (id, version, created_at, updated_at, name, symbol, symbol_key, kind, decimals, is_system, sort)
+     VALUES (?, 1, ?, ?, ?, ?, ?, ?, ?, 1, ?)`
+  );
+  SYSTEM_UNITS.forEach((row, index) => {
+    unit.run(
+      SEED_IDS.units[index] as string,
+      SEED_AT,
+      SEED_AT,
+      row.name,
+      row.symbol,
+      uniqueKey(row.symbol),
+      row.kind,
+      row.decimals,
+      index + 1
+    );
+  });
+  const axis = db.prepare(
+    `INSERT INTO product_axis (id, version, created_at, updated_at, name, name_key, sort)
+     VALUES (?, 1, ?, ?, ?, ?, ?)`
+  );
+  const value = db.prepare(
+    `INSERT INTO product_axis_value (id, version, created_at, updated_at, axis_id, value, value_key, short_code, sort)
+     VALUES (?, 1, ?, ?, ?, ?, ?, ?, ?)`
+  );
+  let valueIndex = 0;
+  SEED_AXES.forEach((row, index) => {
+    const axisId = SEED_IDS.axes[index] as string;
+    axis.run(
+      axisId,
+      SEED_AT,
+      SEED_AT,
+      row.name,
+      uniqueKey(row.name),
+      index + 1
+    );
+    row.values.forEach(([text, shortCode], sort) => {
+      value.run(
+        SEED_IDS.values[valueIndex] as string,
+        SEED_AT,
+        SEED_AT,
+        axisId,
+        text,
+        uniqueKey(text),
+        shortCode,
+        sort + 1
+      );
+      valueIndex += 1;
+    });
+  });
+};
+
+/**
+ * Every step, in order: step `n` takes the tables from version `n - 1` to `n`. The tables and
+ * the shipped rows are one step: no file was made before 1.0.0.
+ */
+const PRODUCT_SCHEMA_STEPS: readonly ModuleStep[] = [
+  (db: SqlConnection): void => {
+    db.exec(PRODUCT_SCHEMA_SQL);
+    seedRows(db);
+  },
+];
+
+/** The version this package's service expects. */
+const PRODUCT_SCHEMA_VERSION = PRODUCT_SCHEMA_STEPS.length;
+
+/**
+ * Brings the module's tables to `PRODUCT_SCHEMA_VERSION` in one transaction, recorded in
+ * `product_schema` (`@handijitcom/data`'s `migrateModule`), after `migrateDataTables`. Idempotent; a
+ * file whose tables are newer throws `SchemaTooNewError` and stays untouched.
+ */
+const migrateProductSchema = (
+  db: SqlConnection,
+  options: { transaction?: Transaction } = {}
+): { from: number; to: number } =>
+  migrateModule(db, {
+    name: "product",
+    steps: PRODUCT_SCHEMA_STEPS,
+    ...(options.transaction === undefined
+      ? {}
+      : { transaction: options.transaction }),
+  });
+
+/** The version recorded in `product_schema`, 0 before the first migration. */
+const productSchemaVersion = (db: SqlConnection): number =>
+  moduleSchemaVersion(db, "product");
+
+/** What the store would fold into a product's `search` (the table's search fields). */
+const productSearchText = (row: {
+  code: string;
+  name: string;
+  brand: string;
+  ozel_search: string;
+}): string => searchText(row.code, row.name, row.brand, row.ozel_search);
+
+export {
+  migrateProductSchema,
+  productSearchText,
+  SEED_AT,
+  PRODUCT_SCHEMA_STEPS,
+  PRODUCT_SCHEMA_SQL,
+  PRODUCT_SCHEMA_VERSION,
+  productSchemaVersion,
+};

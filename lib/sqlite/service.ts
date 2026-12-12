@@ -1,0 +1,167 @@
+import type { DataContext } from "@handijitcom/data/sqlite";
+
+import type { ProductId } from "@handijitcom/domain-product";
+
+import { createAxes, createGroups, createUnits } from "./catalog";
+import type { AxesPart, GroupsPart, UnitsPart } from "./catalog";
+import { createCodes } from "./codes";
+import type { CodesPart } from "./codes";
+import { makeInternals } from "./context";
+import type { ProductServiceOptions } from "./context";
+import { createLookups } from "./lookups";
+import type { LookupsPart } from "./lookups";
+import { createPriceLists } from "./price-lists";
+import type { PriceListsPart } from "./price-lists";
+import { createProducts } from "./products";
+import type { ProductsPart } from "./products";
+import { createProductSearch } from "./search";
+
+/** The product card's service face (`createProductService`). */
+type ProductService = {
+  readonly units: UnitsPart;
+  readonly groups: GroupsPart;
+  readonly axes: AxesPart;
+  readonly products: Omit<ProductsPart, "variantRows">;
+  readonly variants: {
+    /** A live variant with its product's line fields; null when it is gone. */
+    readonly get: LookupsPart["getVariant"];
+    /** A goods receipt's last purchase price left on the card (before VAT, per base unit). */
+    readonly setPurchasePrice: LookupsPart["setPurchasePrice"];
+    /** The live variants of a card, in its order. */
+    readonly list: LookupsPart["listVariants"];
+    /** Variants for a line picker, best match first. */
+    readonly pick: LookupsPart["pick"];
+  };
+  readonly barcodes: {
+    /** A scanned or typed code: a barcode, then a stock code, then a product code. */
+    readonly lookup: LookupsPart["lookup"];
+    /** Links an unknown code to a variant, in a unit of its product (motor §15 S1). */
+    readonly link: LookupsPart["link"];
+    readonly unlink: LookupsPart["unlink"];
+    /** A new internal EAN-13 no live barcode has. */
+    readonly generateInternal: LookupsPart["generateInternal"];
+  };
+  readonly codes: CodesPart & {
+    /** The live cards holding a code, optionally of one kind or one supplier's. */
+    readonly find: LookupsPart["findCode"];
+  };
+  readonly supplierItems: {
+    readonly match: LookupsPart["matchSupplierItem"];
+    readonly remember: LookupsPart["rememberSupplierItem"];
+  };
+  readonly unitAliases: {
+    readonly resolve: LookupsPart["resolveUnitAlias"];
+    readonly remember: LookupsPart["rememberUnitAlias"];
+    readonly list: LookupsPart["listUnitAliases"];
+  };
+  readonly convert: {
+    readonly toBase: LookupsPart["toBase"];
+    readonly fromBase: LookupsPart["fromBase"];
+  };
+  /** Price lists, their lines, and a line's price (`catalog.priceList`, `catalog.resolvePrice`). */
+  readonly priceLists: PriceListsPart;
+  readonly search: {
+    /** The products a query finds, best first; null when nothing is searchable. */
+    readonly products: (query: string, limit?: number) => ProductId[] | null;
+    /** Writes every live product into the index again; answers how many. */
+    readonly rebuild: () => number;
+  };
+};
+
+/**
+ * The product card's service face (data contract §3.2, stock extraction §5.1) over one file's
+ * data context, `migrateProductSchema` having run. Every write goes through `@handijitcom/data`'s record
+ * store (common columns, the optimistic lock, soft delete, the journal) in the context's
+ * transaction, and tells `onEvent` inside it; a refusal is an `ProductError`.
+ */
+const createProductService = (
+  context: DataContext,
+  options: ProductServiceOptions = {}
+): ProductService => {
+  const x = makeInternals(context, options);
+  const search = createProductSearch(x);
+  const units = createUnits(x);
+  const groups = createGroups(x);
+  const axes = createAxes(x, search);
+  const products = createProducts(x, search, axes.list);
+  const lookups = createLookups(x, search, products);
+  const codes = createCodes(x, search);
+  const priceLists = createPriceLists(x);
+  return Object.freeze({
+    units: Object.freeze({
+      list: units.list,
+      save: units.save,
+      remove: units.remove,
+    }),
+    groups: Object.freeze({
+      list: groups.list,
+      tree: groups.tree,
+      save: groups.save,
+      move: groups.move,
+      remove: groups.remove,
+    }),
+    axes: Object.freeze({
+      list: axes.list,
+      save: axes.save,
+      saveValue: axes.saveValue,
+      relabel: axes.relabel,
+    }),
+    products: Object.freeze({
+      get: products.get,
+      list: products.list,
+      save: products.save,
+      setStatus: products.setStatus,
+      remove: products.remove,
+      nextCode: products.nextCode,
+      countActive: products.countActive,
+    }),
+    variants: Object.freeze({
+      get: lookups.getVariant,
+      setPurchasePrice: lookups.setPurchasePrice,
+      list: lookups.listVariants,
+      pick: lookups.pick,
+    }),
+    barcodes: Object.freeze({
+      lookup: lookups.lookup,
+      link: lookups.link,
+      unlink: lookups.unlink,
+      generateInternal: lookups.generateInternal,
+    }),
+    codes: Object.freeze({
+      list: codes.list,
+      save: codes.save,
+      remove: codes.remove,
+      find: lookups.findCode,
+    }),
+    supplierItems: Object.freeze({
+      match: lookups.matchSupplierItem,
+      remember: lookups.rememberSupplierItem,
+    }),
+    unitAliases: Object.freeze({
+      resolve: lookups.resolveUnitAlias,
+      remember: lookups.rememberUnitAlias,
+      list: lookups.listUnitAliases,
+    }),
+    convert: Object.freeze({
+      toBase: lookups.toBase,
+      fromBase: lookups.fromBase,
+    }),
+    priceLists: Object.freeze({
+      list: priceLists.list,
+      get: priceLists.get,
+      save: priceLists.save,
+      remove: priceLists.remove,
+      lines: priceLists.lines,
+      saveLine: priceLists.saveLine,
+      removeLine: priceLists.removeLine,
+      resolve: priceLists.resolve,
+    }),
+    search: Object.freeze({
+      products: search.match,
+      rebuild: search.rebuild,
+    }),
+  });
+};
+
+export { createProductService };
+export type { ProductService, ProductServiceOptions };

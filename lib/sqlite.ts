@@ -1,0 +1,50 @@
+// The product card over a program's node:sqlite file: table declarations, migrations and the
+// service face. The list below IS the entry's public contract; this file
+// holds no logic.
+import type { GroupNode } from "./sqlite/catalog";
+import type { ProductServiceOptions } from "./sqlite/context";
+import {
+  fixedId,
+  SEED_IDS,
+  seedAxisId,
+  seedAxisValueId,
+  systemUnitId,
+} from "./sqlite/fixed-ids";
+import type { VariantInfo } from "./sqlite/lookups";
+import type { PriceListsPart } from "./sqlite/price-lists";
+import {
+  migrateProductSchema,
+  productSearchText,
+  SEED_AT,
+  PRODUCT_SCHEMA_STEPS,
+  PRODUCT_SCHEMA_SQL,
+  PRODUCT_SCHEMA_VERSION,
+  productSchemaVersion,
+} from "./sqlite/schema";
+import { createProductService } from "./sqlite/service";
+import type { ProductService } from "./sqlite/service";
+import { PRODUCT_TABLES } from "./sqlite/tables";
+
+export {
+  createProductService,
+  fixedId,
+  migrateProductSchema,
+  productSearchText,
+  SEED_AT,
+  SEED_IDS,
+  seedAxisId,
+  seedAxisValueId,
+  systemUnitId,
+  PRODUCT_SCHEMA_STEPS,
+  PRODUCT_SCHEMA_SQL,
+  PRODUCT_SCHEMA_VERSION,
+  PRODUCT_TABLES,
+  productSchemaVersion,
+};
+export type {
+  GroupNode,
+  PriceListsPart,
+  ProductService,
+  ProductServiceOptions,
+  VariantInfo,
+};
