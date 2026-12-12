@@ -6,6 +6,14 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.0.1] - 2026-12-12
+
+### Fixed
+
+- The search index made its temporary `product_rowid_reset` table once and then trusted it: a save undone
+  after its words were indexed (a refused save, a hook that threw) took the table with it, and
+  every later save failed with "no such table". The table is now made on every index write.
+
 ## [2.0.0] - 2026-12-12
 
 `@handijitcom/domain-custom-field` 1.0 names the host's two custom field columns in English
@@ -231,6 +239,7 @@ The product card, extracted from Stok Takip Programı 1.0's engine (stock extrac
 - `/testing`: `productInput`, `createEventLog`.
 - Size budgets (gzip): 8.5 kB for the pure entry, 32 kB for `/sqlite`, 1 kB for `/testing`.
 
+[2.0.1]: https://github.com/handijit/domain-product/releases/tag/v2.0.1
 [2.0.0]: https://github.com/handijit/domain-product/releases/tag/v2.0.0
 [1.0.0]: https://github.com/handijit/domain-product/releases/tag/v1.0.0
 [0.2.0]: https://github.com/handijit/domain-product/releases/tag/v0.2.0

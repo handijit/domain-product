@@ -37,7 +37,6 @@ const EXACT_SQL = `SELECT v.product_id AS id FROM product_barcode b JOIN product
 
 const createProductSearch = (x: Internals): ProductSearch => {
   const { db } = x;
-  let resetReady = false;
 
   /**
    * `@handijitcom/data`'s search index writes through this. An FTS5 table with
@@ -53,12 +52,8 @@ const createProductSearch = (x: Internals): ProductSearch => {
     };
     statement.setReadBigInts?.(true);
     const { changes } = statement.run(...params);
-    if (!resetReady) {
-      db.exec(
-        "CREATE TEMP TABLE IF NOT EXISTS product_rowid_reset (x INTEGER)"
-      );
-      resetReady = true;
-    }
+    // Made on every write: a write rolled back takes the temporary table with it.
+    db.exec("CREATE TEMP TABLE IF NOT EXISTS product_rowid_reset (x INTEGER)");
     db.prepare(
       "INSERT OR REPLACE INTO product_rowid_reset (rowid, x) VALUES (1, 0)"
     ).run();

@@ -9,7 +9,10 @@ import {
   isValidEan13,
 } from "../lib/index";
 import { productInput } from "../lib/testing";
-import { openService } from "./support/db";
+import { createDataContext } from "@handijitcom/data/sqlite";
+
+import { createProductService } from "../lib/sqlite";
+import { NOW, openDb, openService } from "./support/db";
 
 // One test per fixed bug, named after the wrong behaviour; each goes red with its fix reverted.
 
@@ -121,5 +124,28 @@ describe("1.0.0", () => {
       service.products.list({ query: "kalem", after: page.next, limit: 10 })
         .rows
     ).toHaveLength(2);
+  });
+});
+
+describe("2.0.1", () => {
+  test("a first save undone after its words were indexed broke every later save", () => {
+    let refuse = true;
+    let time = NOW;
+    const service = createProductService(
+      createDataContext(openDb(), { now: () => (time += 1) }),
+      {
+        onEvent: (event) => {
+          if (refuse && event.type === "product.product.saved") {
+            refuse = false;
+            throw new Error("hook refused");
+          }
+        },
+      }
+    );
+    expect(() => service.products.save(productInput("K1"))).toThrow(
+      "hook refused"
+    );
+    service.products.save(productInput("K2", { name: "Kurşun kalem" }));
+    expect(service.products.list({ query: "kurşun" }).rows).toHaveLength(1);
   });
 });
