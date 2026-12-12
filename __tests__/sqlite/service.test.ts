@@ -1,6 +1,10 @@
 import { DatabaseSync } from "node:sqlite";
 
-import { createDataContext, migrateDataTables } from "@handijitcom/data/sqlite";
+import {
+  createDataContext,
+  migrateDataTables,
+  migrateModule,
+} from "@handijitcom/data/sqlite";
 import { compareTr } from "@handijitcom/tr";
 import { describe, expect, it } from "vitest";
 
@@ -11,6 +15,7 @@ import {
   migrateProductSchema,
   productSchemaVersion,
   PRODUCT_SCHEMA_VERSION,
+  PRODUCT_SCHEMA_STEPS,
 } from "../../lib/sqlite";
 import { productInput } from "../../lib/testing";
 import { openService, p, q, unit } from "../support/db";
@@ -265,17 +270,21 @@ describe("a card whose axes, variants and units change", () => {
     expect(
       refusal(() =>
         service.products.save(
-          productInput("OZ", { custom: { ozel: 5 as never, ozel_search: "" } })
+          productInput("OZ", {
+            custom: { custom_json: 5 as never, custom_search: "" },
+          })
         )
       ).fields
-    ).toEqual([{ field: "ozel", message: "Özel alan değerleri okunamadı." }]);
+    ).toEqual([{ field: "custom", message: "Özel alan değerleri okunamadı." }]);
     expect(
       refusal(() =>
         service.products.save(
-          productInput("OZ", { custom: { ozel: "bozuk", ozel_search: "" } })
+          productInput("OZ", {
+            custom: { custom_json: "bozuk", custom_search: "" },
+          })
         )
       ).fields
-    ).toEqual([{ field: "ozel", message: "Özel alan değerleri okunamadı." }]);
+    ).toEqual([{ field: "custom", message: "Özel alan değerleri okunamadı." }]);
   });
 });
 
@@ -368,5 +377,47 @@ describe("migrateProductSchema", () => {
     expect(
       createProductService(createDataContext(db)).units.list()
     ).toHaveLength(17);
+  });
+
+  it("renames a 1.0.0 file's custom field columns in step 2 and keeps their values", () => {
+    const db = new DatabaseSync(":memory:");
+    migrateDataTables(db);
+    // A file 1.0.0 made: step 1 only, a card with custom values in `ozel` and `ozel_search`.
+    migrateModule(db, {
+      name: "product",
+      steps: PRODUCT_SCHEMA_STEPS.slice(0, 1),
+    });
+    const { id: unitId } = db
+      .prepare("SELECT id FROM product_unit ORDER BY sort LIMIT 1")
+      .get() as { id: string };
+    const id = "0193a3c4-7e21-7a3b-9c4d-0000000000a1";
+    db.prepare(
+      `INSERT INTO product_product (id, version, created_at, updated_at, code, code_key, name, base_unit_id, ozel, ozel_search)
+       VALUES (?, 3, '2026-12-01T00:00:00.000Z', '2026-12-01T00:00:00.000Z', 'K1', 'k1', 'Kalem', ?, '{"renk":"mavi"}', 'mavi')`
+    ).run(id, unitId);
+    expect(migrateProductSchema(db)).toEqual({ from: 1, to: 2 });
+    const columns = (
+      db.prepare("PRAGMA table_info(product_product)").all() as {
+        name: string;
+      }[]
+    ).map((column) => column.name);
+    expect(columns).toContain("custom_json");
+    expect(columns).toContain("custom_search");
+    expect(columns).not.toContain("ozel");
+    expect(
+      db
+        .prepare(
+          "SELECT version, custom_json, custom_search FROM product_product WHERE id = ?"
+        )
+        .get(id)
+    ).toEqual({
+      version: 3,
+      custom_json: '{"renk":"mavi"}',
+      custom_search: "mavi",
+    });
+    expect(
+      createProductService(createDataContext(db)).products.get(id as never)
+        ?.customJson
+    ).toBe('{"renk":"mavi"}');
   });
 });

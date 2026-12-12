@@ -6,6 +6,22 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-12
+
+`@handijitcom/domain-custom-field` 1.0 names the host's two custom field columns in English
+(`custom_json`, `custom_search`; PAKETLER §5.4). The card follows it with a new schema step
+(ORTAK §8: after 1.0 every schema change is a new step).
+
+### Changed
+
+- **Schema step 2** renames `product_product.ozel` to `custom_json` and `ozel_search` to
+  `custom_search` in place (`ALTER TABLE … RENAME COLUMN`): values, versions and the search
+  index stay as they were. `PRODUCT_SCHEMA_VERSION` is 2; `PRODUCT_SCHEMA_SQL` stays step 1.
+- `ProductInput.custom` is `{ custom_json, custom_search }` (what `customValuesPatch` of
+  `@handijitcom/domain-custom-field` 1.0 gives), a card's `ozel` is `customJson`, and a refused
+  custom value names the field `custom`. `PRODUCT_TABLES` declares the new columns and searches
+  `custom_search`.
+
 ## [1.0.0] - 2026-12-12
 
 First release under the `@handijitcom` scope: previously `@handijit/domain-product` 0.2.0,
@@ -215,6 +231,7 @@ The product card, extracted from Stok Takip Programı 1.0's engine (stock extrac
 - `/testing`: `productInput`, `createEventLog`.
 - Size budgets (gzip): 8.5 kB for the pure entry, 32 kB for `/sqlite`, 1 kB for `/testing`.
 
+[2.0.0]: https://github.com/handijit/domain-product/releases/tag/v2.0.0
 [1.0.0]: https://github.com/handijit/domain-product/releases/tag/v1.0.0
 [0.2.0]: https://github.com/handijit/domain-product/releases/tag/v0.2.0
 [0.1.1]: https://github.com/handijit/domain-product/releases/tag/v0.1.1

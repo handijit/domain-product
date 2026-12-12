@@ -156,12 +156,12 @@ type ProductInput = {
   codes?: readonly ProductCodeInput[];
   /**
    * The custom field values as `@handijitcom/domain-custom-field`'s `customValuesPatch` gives them
-   * (`{ ozel, ozel_search }`), validated by the caller against the field definitions; left
+   * (`{ custom_json, custom_search }`), validated by the caller against the field definitions; left
    * out, a product keeps its own.
    */
   custom?: {
-    readonly ozel: string;
-    readonly ozel_search: string;
+    readonly custom_json: string;
+    readonly custom_search: string;
   };
 };
 type ProductSort = "name" | "code" | "updated";

@@ -17,7 +17,8 @@ import { SEED_AXES, SYSTEM_UNITS } from "@handijitcom/domain-product";
 import { SEED_IDS } from "./fixed-ids";
 
 /**
- * The module's tables (data contract 1.1; declared in `PRODUCT_TABLES`).
+ * Step 1 of the module's tables, as 1.0.0 made them (data contract 1.1; declared in
+ * `PRODUCT_TABLES` after step 2's rename of the custom field columns).
  *
  * - Every table but the index carries the common columns: a UUIDv7 `id`, `version`, ISO 8601
  *   `created_at` and `updated_at`, `deleted_at` for a soft delete. Codes, stock codes, barcodes,
@@ -310,13 +311,28 @@ const seedRows: ModuleStep = (db) => {
 };
 
 /**
- * Every step, in order: step `n` takes the tables from version `n - 1` to `n`. The tables and
- * the shipped rows are one step: no file was made before 1.0.0.
+ * Step 2 (2.0.0): `@handijitcom/domain-custom-field` 1.0 names the host's two columns in English
+ * (`customValueColumns()`), so `ozel` and `ozel_search` become `custom_json` and `custom_search`
+ * (ORTAK §8: after 1.0 every schema change is a new step). SQLite renames a column in place:
+ * the values, the rows' `version` and the search index stay as they were.
+ */
+const RENAME_CUSTOM_COLUMNS_SQL = `
+ALTER TABLE product_product RENAME COLUMN ozel TO custom_json;
+ALTER TABLE product_product RENAME COLUMN ozel_search TO custom_search;
+`;
+
+/**
+ * Every step, in order: step `n` takes the tables from version `n - 1` to `n`. Step 1 is the
+ * tables and the shipped rows of 1.0.0 (no file was made before it); step 2 renames the custom
+ * field columns.
  */
 const PRODUCT_SCHEMA_STEPS: readonly ModuleStep[] = [
   (db: SqlConnection): void => {
     db.exec(PRODUCT_SCHEMA_SQL);
     seedRows(db);
+  },
+  (db: SqlConnection): void => {
+    db.exec(RENAME_CUSTOM_COLUMNS_SQL);
   },
 ];
 
@@ -349,8 +365,8 @@ const productSearchText = (row: {
   code: string;
   name: string;
   brand: string;
-  ozel_search: string;
-}): string => searchText(row.code, row.name, row.brand, row.ozel_search);
+  custom_search: string;
+}): string => searchText(row.code, row.name, row.brand, row.custom_search);
 
 export {
   migrateProductSchema,

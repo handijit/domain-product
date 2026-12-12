@@ -405,7 +405,7 @@ describe("products: variants, units and barcodes", () => {
         vatRate: pct(20_000),
         shelfLifeDays: -1,
         weightGrams: 1.5,
-        custom: { ozel: "[]", ozel_search: "" },
+        custom: { custom_json: "[]", custom_search: "" },
         axisIds: [
           beden.id,
           beden.id,
@@ -457,7 +457,7 @@ describe("products: variants, units and barcodes", () => {
       "vatRate",
       "shelfLifeDays",
       "weightGrams",
-      "ozel",
+      "custom",
       "axisIds",
       "axisIds",
       "axisIds",
@@ -548,13 +548,13 @@ describe("products: variants, units and barcodes", () => {
     const { service } = openService();
     const id = service.products.save(
       productInput("OZ", {
-        custom: { ozel: '{"renk":"kırmızı"}', ozel_search: "kirmizi" },
+        custom: { custom_json: '{"renk":"kırmızı"}', custom_search: "kirmizi" },
       })
     );
-    expect(service.products.get(id)!.ozel).toBe('{"renk":"kırmızı"}');
+    expect(service.products.get(id)!.customJson).toBe('{"renk":"kırmızı"}');
     expect(service.search.products("kirmizi")).toEqual([id]);
     service.products.save({ ...service.products.get(id)!, name: "Başka" });
-    expect(service.products.get(id)!.ozel).toBe('{"renk":"kırmızı"}');
+    expect(service.products.get(id)!.customJson).toBe('{"renk":"kırmızı"}');
   });
 });
 

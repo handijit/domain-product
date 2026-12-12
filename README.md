@@ -41,7 +41,7 @@ movement or reservation: those are `@handijitcom/domain-stock`'s (catalog Ç9).
   `product.helper`), over UUIDs and the contract's scales.
 - **Fast at the specification's volume**: the list walks `(name_sort, id)` by keyset, a barcode
   is one unique-index probe, search is FTS5 with prefix indexes.
-- **133 tests, 100 % coverage** of statements, branches, functions and lines, on real SQLite;
+- **134 tests, 100 % coverage** of statements, branches, functions and lines, on real SQLite;
   seeded random worlds that check the card's derived parts after every step; a sync round trip
   between two files; the packed tarball installed and run in a clean project (ES modules and
   CommonJS).
@@ -142,25 +142,25 @@ extraction SÇ2) and move to a `/react` entry here in the next step.
 
 Every table starts with `product_` (package catalog §2.6) and is declared in `PRODUCT_TABLES`.
 
-| Table                     | Class     | Synced | What                                                                                                   |
-| ------------------------- | --------- | ------ | ------------------------------------------------------------------------------------------------------ |
-| `product_unit`            | main      | yes    | A unit of measure (Adet, Kilogram, Koli); the 17 shipped ones keep a fixed id, symbol and kind         |
-| `product_group`           | main      | yes    | A node of the product group tree (`data`'s `createTree`), siblings by `name_sort`; never a cycle       |
-| `product_axis`            | main      | yes    | A variant axis (Beden, Renk); unique name among live axes                                              |
-| `product_axis_value`      | main      | yes    | A value of an axis with the short code a stock code takes; unique within its axis                      |
-| `product_product`         | main      | yes    | A card: code, name, group, base unit, tracking, expiry and issue rules, VAT, custom fields (`ozel`)    |
-| `product_product_axis`    | main      | yes    | An axis a product's variants are made of, in the product's order                                       |
-| `product_variant`         | main      | yes    | A variant (stock code, axis values, label, purchase and sale price): what is counted, priced and moved |
-| `product_product_unit`    | main      | yes    | A unit of one product beside its base unit and its factor (`Qty4`: 1 koli of 12 adet = 120 000)        |
-| `product_barcode`         | main      | yes    | A barcode of a variant, in its base unit or in a product unit (a carton barcode)                       |
-| `product_product_code`    | main      | yes    | An OEM, equivalent, manufacturer, supplier or old code                                                 |
-| `product_supplier_item`   | main      | yes    | What a supplier (or every supplier) calls a variant, by its code or an item name, and in which unit    |
-| `product_unit_alias`      | main      | yes    | A unit code outside GİB's list (NIU, BX) and the unit it is                                            |
-| `product_price_list`      | main      | yes    | A price list: name (unique among live lists), currency, VAT basis, first and last day                  |
-| `product_price_list_line` | main      | yes    | A product's price per base unit on a list (`Price4`), least quantity (`Qty4`), discount (`Pct2`), days |
-| `product_search_row`      | auxiliary | no     | This installation's integer key of a product in the full-text index (explicit, so a `VACUUM` keeps it) |
-| `product_product_fts`     | auxiliary | no     | The contentless FTS5 index of each product's folded words; rebuilt at will (`search.rebuild`)          |
-| `product_schema`          | auxiliary | no     | The tables' version (`migrateProductSchema`, 1)                                                        |
+| Table                     | Class     | Synced | What                                                                                                       |
+| ------------------------- | --------- | ------ | ---------------------------------------------------------------------------------------------------------- |
+| `product_unit`            | main      | yes    | A unit of measure (Adet, Kilogram, Koli); the 17 shipped ones keep a fixed id, symbol and kind             |
+| `product_group`           | main      | yes    | A node of the product group tree (`data`'s `createTree`), siblings by `name_sort`; never a cycle           |
+| `product_axis`            | main      | yes    | A variant axis (Beden, Renk); unique name among live axes                                                  |
+| `product_axis_value`      | main      | yes    | A value of an axis with the short code a stock code takes; unique within its axis                          |
+| `product_product`         | main      | yes    | A card: code, name, group, base unit, tracking, expiry and issue rules, VAT, custom fields (`custom_json`) |
+| `product_product_axis`    | main      | yes    | An axis a product's variants are made of, in the product's order                                           |
+| `product_variant`         | main      | yes    | A variant (stock code, axis values, label, purchase and sale price): what is counted, priced and moved     |
+| `product_product_unit`    | main      | yes    | A unit of one product beside its base unit and its factor (`Qty4`: 1 koli of 12 adet = 120 000)            |
+| `product_barcode`         | main      | yes    | A barcode of a variant, in its base unit or in a product unit (a carton barcode)                           |
+| `product_product_code`    | main      | yes    | An OEM, equivalent, manufacturer, supplier or old code                                                     |
+| `product_supplier_item`   | main      | yes    | What a supplier (or every supplier) calls a variant, by its code or an item name, and in which unit        |
+| `product_unit_alias`      | main      | yes    | A unit code outside GİB's list (NIU, BX) and the unit it is                                                |
+| `product_price_list`      | main      | yes    | A price list: name (unique among live lists), currency, VAT basis, first and last day                      |
+| `product_price_list_line` | main      | yes    | A product's price per base unit on a list (`Price4`), least quantity (`Qty4`), discount (`Pct2`), days     |
+| `product_search_row`      | auxiliary | no     | This installation's integer key of a product in the full-text index (explicit, so a `VACUUM` keeps it)     |
+| `product_product_fts`     | auxiliary | no     | The contentless FTS5 index of each product's folded words; rebuilt at will (`search.rebuild`)              |
+| `product_schema`          | auxiliary | no     | The tables' version (`migrateProductSchema`, 1)                                                            |
 
 Every table, index, id brand (`product.product`), event (`product.product.saved`), series key
 (`product.product`, `product.internal_barcode`) and fixed-id seed (`SHA-256("product.<entity>|<key>")`)
@@ -185,7 +185,7 @@ Specification names (motor §4, stock plan) and code names:
 | `eksen_adi`; `deger`, `kisa_kod`                              | `product_axis.name`; `product_axis_value.value`, `short_code`    |
 | `urun_kodu`, `urun_adi`, `marka`, `urun_turu`, `ana_birim_id` | `product_product.code`, `name`, `brand`, `kind`, `base_unit_id`  |
 | `izleme`, `skt_turu`, `raf_omru_gun`, `cikis_kurali`          | `tracking`, `expiry_kind`, `shelf_life_days`, `issue_rule`       |
-| `kdv_orani`, `agirlik_gram`, `ozel_alanlar`                   | `vat_rate` (`Pct2`), `weight_g`, `ozel` (JSON)                   |
+| `kdv_orani`, `agirlik_gram`, `ozel_alanlar`                   | `vat_rate` (`Pct2`), `weight_g`, `custom_json` (JSON)            |
 | `kdv_dahil`, `para_birimi`, `stok_takibi`                     | `vat_inclusive`, `currency`, `track_stock`                       |
 | `otv_turu`, `otv_orani`, `otv_tutari`, `otv_kodu`             | `otv_kind`, `otv_rate` (`Pct2`), `otv_per_unit` (`Price4`)…      |
 | `tevkifat_kodu`, `istisna_kodu`, `stopaj_orani`               | `withholding_code`, `exemption_code`, `withholding_tax_rate`     |
@@ -243,7 +243,7 @@ events (`ProductEvent`, `Refuse`). `@handijitcom/domain-product/sqlite` adds `Gr
 | Name                                                                                                         | What it does                                                                                                                                                 |
 | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `migrateProductSchema(db, { transaction? })`, `productSchemaVersion(db)`                                     | The tables and the shipped rows, in one transaction (`product_schema`); a newer file throws `SchemaTooNewError`.                                             |
-| `PRODUCT_TABLES`, `PRODUCT_SCHEMA_SQL`, `PRODUCT_SCHEMA_STEPS`, `PRODUCT_SCHEMA_VERSION`                     | The declarations and the migration.                                                                                                                          |
+| `PRODUCT_TABLES`, `PRODUCT_SCHEMA_SQL`, `PRODUCT_SCHEMA_STEPS`, `PRODUCT_SCHEMA_VERSION`                     | The declarations and the migration (2 steps; `PRODUCT_SCHEMA_SQL` is step 1).                                                                                |
 | `systemUnitId(symbol)`, `seedAxisId(name)`, `seedAxisValueId(axis, value)`, `fixedId`, `SEED_IDS`, `SEED_AT` | The shipped rows' fixed ids (`uuidV7From(0, SHA-256("product.<entity>                                                                                        | <key>"))`), the same in every file. |
 | `createProductService(context, { onEvent?, texts?, codeKinds?, serialFormats? })`                            | The service face (below); `codeKinds` and `serialFormats` are a sector package's additions to the two open lists (lower-case names, `[a-z][a-z0-9_]{0,39}`). |
 | `productSearchText(row)`                                                                                     | What the store folds into a product's `search`.                                                                                                              |
@@ -313,10 +313,12 @@ away from zero.
 
 ### Custom fields
 
-`product_product` carries `@handijitcom/domain-custom-field`'s two host columns (`ozel`, `ozel_search`).
-The caller validates the values against the field definitions and passes what
-`customValuesPatch` gives as `custom: { ozel, ozel_search }`; the searchable values go into
-`search` and the index. Left out, a card keeps its own.
+`product_product` carries `@handijitcom/domain-custom-field`'s two host columns
+(`custom_json`, `custom_search`; `customValueColumns()` of its 1.0). The caller validates the
+values against the field definitions and passes what `customValuesPatch` gives as
+`custom: { custom_json, custom_search }`; the searchable values go into `search` and the index.
+Left out, a card keeps its own. A card's `customJson` is the column as stored. Files made by
+1.0.0 had `ozel` and `ozel_search`: schema step 2 renames them in place.
 
 ## Semantics
 
@@ -417,6 +419,15 @@ functions and 60,000 service calls on SQLite (names mapped); every difference is
 | `combinationCount` counts a value ticked twice twice                            | Once, as `combinations` makes it                                                              |
 | A service saved back from its own card as goods keeps no stock                  | It keeps stock                                                                                |
 | `variants.pick(query, limit)` cuts the matches by name before ranking them      | The best matches are kept                                                                     |
+
+From 1.0.0 to 2.0.0 (`@handijitcom/domain-custom-field` 1.0 names the host's columns in English):
+
+| 1.0.0                                                     | 2.0.0                                                     |
+| --------------------------------------------------------- | --------------------------------------------------------- |
+| columns `ozel`, `ozel_search`; `PRODUCT_SCHEMA_VERSION` 1 | `custom_json`, `custom_search` (schema step 2); version 2 |
+| `custom: { ozel, ozel_search }` in `ProductInput`         | `custom: { custom_json, custom_search }`                  |
+| a card's `ozel`                                           | `customJson`                                              |
+| a refused custom value names the field `ozel`             | `custom`                                                  |
 
 ## Bundle size
 

@@ -182,7 +182,7 @@ type ProductDetail = {
   barcodes: Barcode[];
   codes: ProductCode[];
   /** The custom field values (`@handijitcom/domain-custom-field`'s JSON column), as stored. */
-  ozel: string;
+  customJson: string;
   createdAt: string;
   updatedAt: string;
 };

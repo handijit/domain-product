@@ -137,11 +137,11 @@ const product = defineTable({
     description: { type: "text", specName: "aciklama" },
     status: { type: "text", specName: "durum" },
     // @handijitcom/domain-custom-field's host columns (`customValueColumns()`).
-    ozel: { type: "json", specName: "ozel_alanlar" },
-    ozel_search: { type: "text" },
+    custom_json: { type: "json", specName: "ozel_alanlar" },
+    custom_search: { type: "text" },
     parts_changes: { type: "integer" },
   },
-  search: ["code", "name", "brand", "ozel_search"],
+  search: ["code", "name", "brand", "custom_search"],
   description:
     "A product card: its code, name, group, base unit, tracking and expiry rules, taxes (VAT, ÖTV, withholding, exemption, stopaj), price currency and custom fields.",
 });

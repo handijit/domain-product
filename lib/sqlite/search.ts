@@ -89,9 +89,9 @@ const createProductSearch = (x: Internals): ProductSearch => {
       code: string;
       name: string;
       brand: string;
-      ozel_search: string;
+      custom_search: string;
     }>(
-      "SELECT code, name, brand, ozel_search FROM product_product WHERE id = ? AND deleted_at IS NULL",
+      "SELECT code, name, brand, custom_search FROM product_product WHERE id = ? AND deleted_at IS NULL",
       productId
     );
     if (product === undefined) {
@@ -121,7 +121,7 @@ const createProductSearch = (x: Internals): ProductSearch => {
       product.code,
       product.name,
       product.brand,
-      product.ozel_search,
+      product.custom_search,
       ...extra
     );
   };

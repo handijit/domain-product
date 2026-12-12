@@ -201,7 +201,7 @@ type Normal = {
     note: string;
     accountId: AccountId | null;
   }[];
-  custom: { ozel: string; ozel_search: string } | undefined;
+  custom: { custom_json: string; custom_search: string } | undefined;
 };
 
 /** The lists a card is checked against: the built-in ones with a sector package's additions. */
@@ -315,7 +315,7 @@ type ProductRow = {
   weight_g: number | null;
   description: string;
   status: Status;
-  ozel: string;
+  custom_json: string;
   created_at: string;
   updated_at: string;
 };
@@ -532,7 +532,7 @@ const createProducts = (
       variants: variantRows(productId).map(toVariant),
       barcodes,
       codes,
-      ozel: row.ozel,
+      customJson: row.custom_json,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
     };
@@ -719,10 +719,10 @@ const createProducts = (
     if (input.weightGrams === false) add("weightGrams", t.weightInvalid);
     if (input.custom !== undefined) {
       if (
-        !isJsonObject(input.custom.ozel) ||
-        typeof input.custom.ozel_search !== "string"
+        !isJsonObject(input.custom.custom_json) ||
+        typeof input.custom.custom_search !== "string"
       )
-        add("ozel", t.customInvalid);
+        add("custom", t.customInvalid);
     }
 
     // Axes: at most three, each once, each live.
@@ -976,7 +976,10 @@ const createProducts = (
       status: card.status,
       ...(card.custom === undefined
         ? {}
-        : { ozel: card.custom.ozel, ozel_search: card.custom.ozel_search }),
+        : {
+            custom_json: card.custom.custom_json,
+            custom_search: card.custom.custom_search,
+          }),
     };
     let productId: ProductId;
     let rowChanged = true;

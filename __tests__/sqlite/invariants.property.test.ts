@@ -200,7 +200,7 @@ const runWorld = (seed: number, steps: number) => {
           code: card.code,
           name: card.name,
           brand: card.brand,
-          ozel_search: "",
+          custom_search: "",
         })
       )
         problems.push(`search of ${card.code}`);
