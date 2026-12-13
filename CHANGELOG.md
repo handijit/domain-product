@@ -6,6 +6,13 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-13
+
+### Added
+
+- `PRODUCT_MODULE` from `/sqlite`: the module (`product`) for `@handijitcom/engine-kit`'s migration
+  chain, so an engine declares it without an adapter.
+
 ## [2.0.1] - 2026-12-12
 
 ### Fixed
@@ -239,6 +246,7 @@ The product card, extracted from Stok Takip Programı 1.0's engine (stock extrac
 - `/testing`: `productInput`, `createEventLog`.
 - Size budgets (gzip): 8.5 kB for the pure entry, 32 kB for `/sqlite`, 1 kB for `/testing`.
 
+[2.1.0]: https://github.com/handijit/domain-product/compare/v2.0.1...v2.1.0
 [2.0.1]: https://github.com/handijit/domain-product/releases/tag/v2.0.1
 [2.0.0]: https://github.com/handijit/domain-product/releases/tag/v2.0.0
 [1.0.0]: https://github.com/handijit/domain-product/releases/tag/v1.0.0

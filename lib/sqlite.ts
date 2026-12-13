@@ -13,6 +13,7 @@ import {
 import type { VariantInfo } from "./sqlite/lookups";
 import type { PriceListsPart } from "./sqlite/price-lists";
 import {
+  PRODUCT_MODULE,
   migrateProductSchema,
   productSearchText,
   SEED_AT,
@@ -26,6 +27,7 @@ import type { ProductService } from "./sqlite/service";
 import { PRODUCT_TABLES } from "./sqlite/tables";
 
 export {
+  PRODUCT_MODULE,
   createProductService,
   fixedId,
   migrateProductSchema,

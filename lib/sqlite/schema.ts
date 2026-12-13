@@ -15,6 +15,7 @@ import type {
 import { SEED_AXES, SYSTEM_UNITS } from "@handijitcom/domain-product";
 
 import { SEED_IDS } from "./fixed-ids";
+import { PRODUCT_TABLES } from "./tables";
 
 /**
  * Step 1 of the module's tables, as 1.0.0 made them (data contract 1.1; declared in
@@ -368,7 +369,22 @@ const productSearchText = (row: {
   custom_search: string;
 }): string => searchText(row.code, row.name, row.brand, row.custom_search);
 
+/**
+ * The module as an engine's migration chain takes it (`@handijitcom/engine-kit`'s
+ * `defineEngineModule`, ORTAK §8): every engine declares it from here, so its name, layer, tables
+ * and steps never drift between engines. It references no other module's tables (`after` is
+ * empty).
+ */
+const PRODUCT_MODULE = Object.freeze({
+  name: "product",
+  layer: "domain",
+  tables: Object.freeze(Object.values(PRODUCT_TABLES)),
+  steps: PRODUCT_SCHEMA_STEPS,
+  after: Object.freeze([]),
+} as const);
+
 export {
+  PRODUCT_MODULE,
   migrateProductSchema,
   productSearchText,
   SEED_AT,

@@ -127,6 +127,10 @@ service.barcodes.lookup("u000001", "purchase"); // the stock code, in the defaul
 service.products.list({ query: "isikli", sort: "name", limit: 50 }); // { rows, total, next }
 ```
 
+For an engine's migration chain, `PRODUCT_MODULE` (same entry) declares the module as
+`@handijitcom/engine-kit`'s `defineEngineModule` takes it: `product`, layer `domain`, its tables and
+steps, nothing before it but `data` and `enginekit`.
+
 ## When to use it
 
 Use it for every product, service or item card of a program: the stock engine, the
