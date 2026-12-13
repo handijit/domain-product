@@ -15,6 +15,7 @@ import {
   PRODUCT_CODE_SERIES,
   PRODUCT_KINDS,
   STATUSES,
+  STOCKLESS_KINDS,
   TRACKING_KINDS,
   variantLabel,
 } from "@handijitcom/domain-product";
@@ -27,6 +28,7 @@ import type {
   ExpiryKind,
   GroupId,
   IssueRule,
+  PartQualityClass,
   ProductCodeKind,
   ProductDetail,
   ProductId,
@@ -68,6 +70,10 @@ const str = (value: unknown, what: string): string => {
     throw new TypeError(`products.save: ${what} must be a string`);
   return value.trim();
 };
+
+/** Whether a kind never keeps stock (a service, labour). */
+const isStockless = (kind: string): boolean =>
+  (STOCKLESS_KINDS as readonly string[]).includes(kind);
 
 /** A whole number at least 0, or null; anything else is a field issue. */
 const wholeOrNull = (value: unknown): number | null | false =>
@@ -169,6 +175,8 @@ type Normal = {
   exemptionCode: string | null | false | undefined;
   withholdingTaxRate: number | null | false | undefined;
   weightGrams: number | null | false;
+  supportDays: number | null | false | undefined;
+  qualityClass: PartQualityClass | null | undefined;
   description: string;
   status: Status;
   axisIds: AxisId[];
@@ -208,6 +216,7 @@ type Normal = {
 type Lists = {
   readonly codeKinds: readonly string[];
   readonly serialFormats: readonly string[];
+  readonly qualityClasses: readonly string[];
 };
 
 const normalize = (input: ProductInput, lists: Lists): Normal => {
@@ -248,6 +257,19 @@ const normalize = (input: ProductInput, lists: Lists): Normal => {
     exemptionCode: codeOf(input.exemptionCode, 3, "exemptionCode"),
     withholdingTaxRate: rateOf(input.withholdingTaxRate),
     weightGrams: wholeOrNull(input.weightGrams),
+    supportDays:
+      input.supportDays === undefined
+        ? undefined
+        : wholeOrNull(input.supportDays),
+    qualityClass:
+      input.qualityClass === undefined || input.qualityClass === null
+        ? input.qualityClass
+        : oneOf(
+            lists.qualityClasses,
+            input.qualityClass,
+            "original",
+            "qualityClass"
+          ),
     description:
       input.description === undefined
         ? ""
@@ -313,6 +335,8 @@ type ProductRow = {
   exemption_code: string | null;
   withholding_tax_rate: number | null;
   weight_g: number | null;
+  support_days: number | null;
+  quality_class: string | null;
   description: string;
   status: Status;
   custom_json: string;
@@ -519,12 +543,14 @@ const createProducts = (
       vatRate: row.vat_rate as Pct2,
       priceIncludesVat: bool(row.vat_inclusive),
       currency: row.currency,
-      trackStock: row.kind !== "service" && bool(row.track_stock),
+      trackStock: !isStockless(row.kind) && bool(row.track_stock),
       otv: otvFrom(row),
       withholdingCode: row.withholding_code,
       exemptionCode: row.exemption_code,
       withholdingTaxRate: row.withholding_tax_rate as Pct2 | null,
       weightGrams: row.weight_g,
+      supportDays: row.support_days,
+      qualityClass: row.quality_class,
       description: row.description,
       status: row.status,
       axisIds,
@@ -702,6 +728,8 @@ const createProducts = (
     if (input.currency === false) add("currency", t.currencyInvalid);
     if (input.trackStock === true && input.kind === "service")
       add("trackStock", t.serviceStock);
+    if (input.trackStock === true && input.kind === "labor")
+      add("trackStock", t.laborStock);
     if (input.otv) {
       if (input.otv.kind === "percent" && input.otv.rate === false)
         add("otv.rate", t.otvRateInvalid);
@@ -717,6 +745,7 @@ const createProducts = (
       add("withholdingTaxRate", t.withholdingTaxRateInvalid);
     if (input.shelfLifeDays === false) add("shelfLifeDays", t.shelfLifeInvalid);
     if (input.weightGrams === false) add("weightGrams", t.weightInvalid);
+    if (input.supportDays === false) add("supportDays", t.supportDaysInvalid);
     if (input.custom !== undefined) {
       if (
         !isJsonObject(input.custom.custom_json) ||
@@ -903,7 +932,10 @@ const createProducts = (
     });
   };
 
-  /** The taxes and price terms: what the input gives, else the stored card's, else the defaults. */
+  /**
+   * The taxes, price terms, support period and quality class: what the input gives, else the
+   * stored card's, else the defaults.
+   */
   const termsOf = (
     card: Normal,
     before: ProductDetail | null
@@ -911,16 +943,15 @@ const createProducts = (
     const keptOtv = before?.otv ?? null;
     const otv =
       card.otv === undefined ? keptOtv : (card.otv as ProductOtv | null);
-    // A service's card always reads `trackStock: false`, so a card saved back from it with
-    // another kind says nothing by that false: goods made of a service keep stock, as new goods.
-    const wasService = before !== null && before.kind === "service";
+    // A service's or labour's card always reads `trackStock: false`, so a card saved back from it
+    // with another kind says nothing by that false: goods made of one keep stock, as new goods.
+    const wasStockless = before !== null && isStockless(before.kind);
     const given =
-      wasService && card.trackStock === false ? undefined : card.trackStock;
-    const trackStock =
-      card.kind === "service"
-        ? false
-        : (given ??
-          (before !== null && !wasService ? before.trackStock : true));
+      wasStockless && card.trackStock === false ? undefined : card.trackStock;
+    const trackStock = isStockless(card.kind)
+      ? false
+      : (given ??
+        (before !== null && !wasStockless ? before.trackStock : true));
     const keep = <T>(given: T | false | undefined, kept: T): T =>
       given === undefined ? kept : (given as T);
     return {
@@ -940,6 +971,8 @@ const createProducts = (
         card.withholdingTaxRate,
         before?.withholdingTaxRate ?? null
       ),
+      support_days: keep(card.supportDays, before?.supportDays ?? null),
+      quality_class: keep(card.qualityClass, before?.qualityClass ?? null),
     };
   };
 

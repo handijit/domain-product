@@ -6,6 +6,33 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-13
+
+The service engine's `catalog.product` card (engine-service-and-work-order §6): labour beside
+the other kinds, the support period in days (the delivery receipt prints it) and the part
+quality class. A new schema step (ORTAK §8).
+
+### Added
+
+- `labor` in `PRODUCT_KINDS`: like a service it keeps no stock (`trackStock` is always false,
+  true is refused with `products.laborStock`) and `variants.pick` leaves it out.
+  `STOCKLESS_KINDS` (`service`, `labor`) names the kinds that never keep stock.
+- `supportDays` on the card (`support_days`, whole days from 0, null for none;
+  `products.supportDaysInvalid`) and `qualityClass` (`quality_class`; `PART_QUALITY_CLASSES`
+  `original`, `equivalent`, plus a sector package's through `createProductService`'s
+  `qualityClasses`; no CHECK). Left out of a save, the card keeps its own; null clears.
+  `PRODUCT_TABLES` declares both columns.
+- **Schema step 3** rebuilds `product_product` for the new kind's CHECK and the two columns
+  inside the migration's transaction: ids, versions, rowids, every column, the indexes and
+  triggers (another package's too), the search index and the other tables' references stay as
+  they were; a file where a reference to the card has an `ON DELETE` action is refused
+  unchanged. `PRODUCT_SCHEMA_VERSION` is 3 and `PRODUCT_MODULE.steps` has three steps.
+
+### Changed
+
+- The `/sqlite` entry's gzip budget is 33 kB (32 kB before): step 3 and the new fields take it
+  to about 32.5 kB.
+
 ## [2.1.0] - 2026-12-13
 
 ### Added
@@ -246,6 +273,7 @@ The product card, extracted from Stok Takip Programı 1.0's engine (stock extrac
 - `/testing`: `productInput`, `createEventLog`.
 - Size budgets (gzip): 8.5 kB for the pure entry, 32 kB for `/sqlite`, 1 kB for `/testing`.
 
+[2.2.0]: https://github.com/handijit/domain-product/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/handijit/domain-product/compare/v2.0.1...v2.1.0
 [2.0.1]: https://github.com/handijit/domain-product/releases/tag/v2.0.1
 [2.0.0]: https://github.com/handijit/domain-product/releases/tag/v2.0.0

@@ -19,6 +19,7 @@ import type {
   ExpiryKind,
   IssueRule,
   ListCursor,
+  PartQualityClass,
   ProductCodeKind,
   ProductKind,
   ProductOtv,
@@ -133,9 +134,9 @@ type ProductInput = {
   /** The ISO 4217 code of the card's prices; lower case is taken in upper case. Default `TRY`. */
   currency?: string;
   /**
-   * Whether stock is kept for it. Default true for goods; a service never keeps stock (true is
-   * refused for one, and a card that becomes a service drops it). A service that becomes goods
-   * keeps stock: the `false` its card read gives is taken as left out.
+   * Whether stock is kept for it. Default true for goods; a service or labour never keeps stock
+   * (true is refused for one, and a card that becomes one drops it). A service or labour that
+   * becomes goods keeps stock: the `false` its card read gives is taken as left out.
    */
   trackStock?: boolean;
   /** The ÖTV; null for none. Default none. */
@@ -147,6 +148,13 @@ type ProductInput = {
   /** Stopaj (`Pct2`, 0 to %100); null for none. Default none. */
   withholdingTaxRate?: Pct2 | null;
   weightGrams?: number | null;
+  /** The support period in whole days from 0; null for none. Left out, the card keeps its own. */
+  supportDays?: number | null;
+  /**
+   * The part's quality class (`PART_QUALITY_CLASSES` or one `createProductService`'s
+   * `qualityClasses` adds); null for none. Left out, the card keeps its own.
+   */
+  qualityClass?: PartQualityClass | null;
   description?: string;
   status?: Status;
   axisIds?: readonly AxisId[];

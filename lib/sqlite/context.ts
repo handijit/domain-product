@@ -11,6 +11,7 @@ import type {
 import {
   invalidFields,
   mergeProductTexts,
+  PART_QUALITY_CLASSES,
   PRODUCT_CODE_KINDS,
   SERIAL_FORMATS,
   ProductError,
@@ -44,6 +45,11 @@ type ProductServiceOptions = {
    * number), by name; `@handijitcom/domain-stock`'s `serialFormats` gives each one its check.
    */
   serialFormats?: readonly string[];
+  /**
+   * Part quality classes a sector package adds to `PART_QUALITY_CLASSES` (a service pack, a used
+   * part), by name. The column has no CHECK, so a new class needs no migration.
+   */
+  qualityClasses?: readonly string[];
 };
 
 /** A name a sector package gives a kind or a format. */
@@ -82,6 +88,8 @@ type Internals = {
   readonly codeKinds: readonly string[];
   /** `SERIAL_FORMATS` with the sector package's additions. */
   readonly serialFormats: readonly string[];
+  /** `PART_QUALITY_CLASSES` with the sector package's additions. */
+  readonly qualityClasses: readonly string[];
   readonly sequences: Sequences;
   readonly stores: {
     readonly unit: Store;
@@ -156,6 +164,11 @@ const makeInternals = (
       SERIAL_FORMATS,
       options.serialFormats,
       "serialFormats"
+    ),
+    qualityClasses: extendList(
+      PART_QUALITY_CLASSES,
+      options.qualityClasses,
+      "qualityClasses"
     ),
     sequences: createSequences(data),
     stores: {

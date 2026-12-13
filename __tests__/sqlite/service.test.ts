@@ -387,6 +387,7 @@ describe("migrateProductSchema", () => {
       name: "product",
       steps: PRODUCT_SCHEMA_STEPS.slice(0, 1),
     });
+    // Step 2 alone: step 3 rebuilds the table from step 2's columns.
     const { id: unitId } = db
       .prepare("SELECT id FROM product_unit ORDER BY sort LIMIT 1")
       .get() as { id: string };
@@ -395,7 +396,12 @@ describe("migrateProductSchema", () => {
       `INSERT INTO product_product (id, version, created_at, updated_at, code, code_key, name, base_unit_id, ozel, ozel_search)
        VALUES (?, 3, '2026-12-01T00:00:00.000Z', '2026-12-01T00:00:00.000Z', 'K1', 'k1', 'Kalem', ?, '{"renk":"mavi"}', 'mavi')`
     ).run(id, unitId);
-    expect(migrateProductSchema(db)).toEqual({ from: 1, to: 2 });
+    expect(
+      migrateModule(db, {
+        name: "product",
+        steps: PRODUCT_SCHEMA_STEPS.slice(0, 2),
+      })
+    ).toEqual({ from: 1, to: 2 });
     const columns = (
       db.prepare("PRAGMA table_info(product_product)").all() as {
         name: string;

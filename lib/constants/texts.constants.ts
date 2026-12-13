@@ -75,6 +75,9 @@ const PRODUCT_TEXTS = {
     currencyInvalid:
       "Para birimini üç harfli kodla yazın (TRY, USD, EUR gibi).",
     serviceStock: "Hizmet için stok tutulmaz.",
+    laborStock: "İşçilik için stok tutulmaz.",
+    supportDaysInvalid:
+      "Destek süresi sıfır ya da daha büyük bir gün sayısı olmalı.",
     otvRateInvalid: "ÖTV oranı sıfır ya da daha büyük olmalı.",
     otvAmountInvalid: "ÖTV tutarı sıfır ya da daha büyük olmalı.",
     otvCodeInvalid: "ÖTV vergi türü kodu dört rakam olmalı (0071 gibi).",

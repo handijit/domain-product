@@ -152,7 +152,7 @@ describe("products.list", () => {
     expect(() => service.products.list({ status: "deleted" as never })).toThrow(
       TypeError
     );
-    expect(() => service.products.list({ kind: "labor" as never })).toThrow(
+    expect(() => service.products.list({ kind: "repair" as never })).toThrow(
       TypeError
     );
   });

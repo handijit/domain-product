@@ -173,9 +173,10 @@ carries the short name `product` (data contract §2). A product's, a group's and
 the tree, the group list and the product list sort one way. A product's `parts_changes` counts
 the writes that changed only its parts, so each one moves the card's `version`.
 
-A product code's `kind` and a product's `serial_format` have no CHECK: a sector package adds its
-own kinds and formats with `createProductService`'s `codeKinds` and `serialFormats` (motor §4.13)
-without a migration, and the service checks every write against the built-in list plus those.
+A product code's `kind`, a product's `serial_format` and its `quality_class` have no CHECK: a
+sector package adds its own kinds, formats and part quality classes with `createProductService`'s
+`codeKinds`, `serialFormats` and `qualityClasses` (motor §4.13) without a migration, and the
+service checks every write against the built-in list plus those.
 
 Supplier and account references are polymorphic (`supplier_type` / `account_type` =
 `party.account`, data contract §2): this package does not depend on `@handijitcom/domain-party`.
@@ -222,14 +223,14 @@ The indexes and the query each one carries:
 
 ### Pure (`@handijitcom/domain-product`)
 
-| Name                                                                                                                             | What it does                                                                                                                                           |
-| -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `ProductError`, `isProductError`, `reviveProductError`, `invalidFields`                                                          | The refusal: data's `ServiceError` with `INVALID`, `NOT_FOUND`, `CONFLICT` and the fields to correct.                                                  |
-| `PRODUCT_TEXTS`, `mergeProductTexts(overrides)`, `fillText(text, values)`                                                        | Every sentence (Turkish, 1.0's wording); a program replaces any of them.                                                                               |
-| `ean13CheckDigit`, `isValidEan13`, `internalEan13(prefix, value)`                                                                | EAN-13 check digits; the shop's own codes (`2900000…`).                                                                                                |
-| `variantKey`, `defaultSku`, `variantLabel`, `combinations`, `combinationCount`, `variantGrid`                                    | The size × colour model: keys, default stock codes, labels, the combinations of chosen values, the S2 grid.                                            |
-| `UNIT_KINDS`, `PRODUCT_KINDS`, `TRACKING_KINDS`, `EXPIRY_KINDS`, `ISSUE_RULES`, `SERIAL_FORMATS`, `STATUSES`, `BARCODE_KINDS`, … | The lists: a closed one is the CHECK of its column; `PRODUCT_CODE_KINDS` and `SERIAL_FORMATS` a sector package extends (`codeKinds`, `serialFormats`). |
-| `SYSTEM_UNITS`, `SEED_AXES`, `BASE_FACTOR`, `PRODUCT_CODE_SERIES`, `INTERNAL_BARCODE_SERIES`, `MAX_AXES`, `MAX_VARIANTS`         | The shipped rows (1.0's ids 1–17 and 1–4 / 1–14), the base factor (10 000) and the series.                                                             |
+| Name                                                                                                                                                                        | What it does                                                                                                                                                                                                                                              |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ProductError`, `isProductError`, `reviveProductError`, `invalidFields`                                                                                                     | The refusal: data's `ServiceError` with `INVALID`, `NOT_FOUND`, `CONFLICT` and the fields to correct.                                                                                                                                                     |
+| `PRODUCT_TEXTS`, `mergeProductTexts(overrides)`, `fillText(text, values)`                                                                                                   | Every sentence (Turkish, 1.0's wording); a program replaces any of them.                                                                                                                                                                                  |
+| `ean13CheckDigit`, `isValidEan13`, `internalEan13(prefix, value)`                                                                                                           | EAN-13 check digits; the shop's own codes (`2900000…`).                                                                                                                                                                                                   |
+| `variantKey`, `defaultSku`, `variantLabel`, `combinations`, `combinationCount`, `variantGrid`                                                                               | The size × colour model: keys, default stock codes, labels, the combinations of chosen values, the S2 grid.                                                                                                                                               |
+| `UNIT_KINDS`, `PRODUCT_KINDS`, `STOCKLESS_KINDS`, `TRACKING_KINDS`, `EXPIRY_KINDS`, `ISSUE_RULES`, `SERIAL_FORMATS`, `PART_QUALITY_CLASSES`, `STATUSES`, `BARCODE_KINDS`, … | The lists: a closed one is the CHECK of its column; `PRODUCT_CODE_KINDS`, `SERIAL_FORMATS` and `PART_QUALITY_CLASSES` a sector package extends (`codeKinds`, `serialFormats`, `qualityClasses`). `STOCKLESS_KINDS` (`service`, `labor`) never keep stock. |
+| `SYSTEM_UNITS`, `SEED_AXES`, `BASE_FACTOR`, `PRODUCT_CODE_SERIES`, `INTERNAL_BARCODE_SERIES`, `MAX_AXES`, `MAX_VARIANTS`                                                    | The shipped rows (1.0's ids 1–17 and 1–4 / 1–14), the base factor (10 000) and the series.                                                                                                                                                                |
 
 Types: the ids (`ProductId`, `VariantId`, `UnitId`, `ProductUnitId`, `AxisId`, `AxisValueId`,
 `GroupId`, `AccountId`, …), the model (`Unit`, `Group`, `Axis`, `ProductDetail`,
@@ -244,13 +245,13 @@ events (`ProductEvent`, `Refuse`). `@handijitcom/domain-product/sqlite` adds `Gr
 
 ### SQLite (`@handijitcom/domain-product/sqlite`)
 
-| Name                                                                                                         | What it does                                                                                                                                                 |
-| ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `migrateProductSchema(db, { transaction? })`, `productSchemaVersion(db)`                                     | The tables and the shipped rows, in one transaction (`product_schema`); a newer file throws `SchemaTooNewError`.                                             |
-| `PRODUCT_TABLES`, `PRODUCT_SCHEMA_SQL`, `PRODUCT_SCHEMA_STEPS`, `PRODUCT_SCHEMA_VERSION`                     | The declarations and the migration (2 steps; `PRODUCT_SCHEMA_SQL` is step 1).                                                                                |
-| `systemUnitId(symbol)`, `seedAxisId(name)`, `seedAxisValueId(axis, value)`, `fixedId`, `SEED_IDS`, `SEED_AT` | The shipped rows' fixed ids (`uuidV7From(0, SHA-256("product.<entity>                                                                                        | <key>"))`), the same in every file. |
-| `createProductService(context, { onEvent?, texts?, codeKinds?, serialFormats? })`                            | The service face (below); `codeKinds` and `serialFormats` are a sector package's additions to the two open lists (lower-case names, `[a-z][a-z0-9_]{0,39}`). |
-| `productSearchText(row)`                                                                                     | What the store folds into a product's `search`.                                                                                                              |
+| Name                                                                                                         | What it does                                                                                                                                                                     |
+| ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `migrateProductSchema(db, { transaction? })`, `productSchemaVersion(db)`                                     | The tables and the shipped rows, in one transaction (`product_schema`); a newer file throws `SchemaTooNewError`.                                                                 |
+| `PRODUCT_TABLES`, `PRODUCT_SCHEMA_SQL`, `PRODUCT_SCHEMA_STEPS`, `PRODUCT_SCHEMA_VERSION`                     | The declarations and the migration (3 steps; `PRODUCT_SCHEMA_SQL` is step 1).                                                                                                    |
+| `systemUnitId(symbol)`, `seedAxisId(name)`, `seedAxisValueId(axis, value)`, `fixedId`, `SEED_IDS`, `SEED_AT` | The shipped rows' fixed ids (`uuidV7From(0, SHA-256("product.<entity>                                                                                                            | <key>"))`), the same in every file. |
+| `createProductService(context, { onEvent?, texts?, codeKinds?, serialFormats?, qualityClasses? })`           | The service face (below); `codeKinds`, `serialFormats` and `qualityClasses` are a sector package's additions to the three open lists (lower-case names, `[a-z][a-z0-9_]{0,39}`). |
+| `productSearchText(row)`                                                                                     | What the store folds into a product's `search`.                                                                                                                                  |
 
 `ProductService`:
 
@@ -341,10 +342,11 @@ accountDiscountRate?, date, quantity })` tries the document's list, then the acc
   product and least quantity on one list never share a day (`lineOverlap`); a list's currency
   is fixed once it has lines.
 - **The card's terms**: `priceIncludesVat`, `currency` (ISO 4217, upper case),
-  `trackStock` (never for a service), `otv` (`@handijitcom/domain-tax`'s `OtvInput`: `percent` with
+  `trackStock` (never for a service or labour), `otv` (`@handijitcom/domain-tax`'s `OtvInput`: `percent` with
   `rate`, or `fixed` with `perUnit`, and GİB's four-digit list code), `withholdingCode` and
-  `exemptionCode` (GİB's three-digit codes), `withholdingTaxRate` (stopaj). Each one left out of
-  a save keeps the card's own, so the stock engine's saves never clear them. The codes are
+  `exemptionCode` (GİB's three-digit codes), `withholdingTaxRate` (stopaj), `supportDays` (the
+  support period in whole days, which the service engine's delivery receipt prints) and
+  `qualityClass` (the part's quality class). Each one left out of a save keeps the card's own, so the stock engine's saves never clear them. The codes are
   checked for their form here and against GİB's lists on the document's day by
   `@handijitcom/domain-tax`. An ÖTV whose kind and amount a field-by-field sync merge split reads as
   none (no CHECK ties the columns, so the merge never fails).
@@ -433,12 +435,27 @@ From 1.0.0 to 2.0.0 (`@handijitcom/domain-custom-field` 1.0 names the host's col
 | a card's `ozel`                                           | `customJson`                                              |
 | a refused custom value names the field `ozel`             | `custom`                                                  |
 
+From 2.1.0 to 2.2.0 (the service engine's `catalog.product` card): schema step 3 rebuilds
+`product_product` (SQLite changes a CHECK only so) inside the migration's transaction. The rows
+are copied aside with their rowids, the table is made again under its own name and the rows go
+back, with `defer_foreign_keys` on, so other packages' `REFERENCES product_product`
+(`@handijitcom/domain-stock`'s) never change and are checked at the commit; the table's indexes
+and triggers, another package's too, are made again from their own SQL, and the search index is
+untouched. A file where a reference to the card has an `ON DELETE` action is refused unchanged.
+
+| 2.1.0                                             | 2.2.0                                                                  |
+| ------------------------------------------------- | ---------------------------------------------------------------------- |
+| `kind`: `stock`, `consumable`, `asset`, `service` | and `labor` (no stock, out of `variants.pick`, like a service)         |
+| —                                                 | `supportDays` (`support_days`, whole days from 0, null for none)       |
+| —                                                 | `qualityClass` (`quality_class`: `original`, `equivalent`, a sector's) |
+| `PRODUCT_SCHEMA_VERSION` 2                        | 3                                                                      |
+
 ## Bundle size
 
 | File                | Raw       | Gzip     | Brotli   | Gzip budget |
 | ------------------- | --------- | -------- | -------- | ----------- |
-| `build/index.mjs`   | 21.39 kB  | 7.10 kB  | 6.24 kB  | 7.50 kB     |
-| `build/sqlite.mjs`  | 138.68 kB | 30.73 kB | 25.80 kB | 32.00 kB    |
+| `build/index.mjs`   | 22.21 kB  | 7.37 kB  | 6.46 kB  | 7.50 kB     |
+| `build/sqlite.mjs`  | 144.45 kB | 32.52 kB | 27.34 kB | 33.00 kB    |
 | `build/testing.mjs` | 1.71 kB   | 0.78 kB  | 0.66 kB  | 1.00 kB     |
 
 | Entry       | ESM                 | CommonJS            | Types                                       |

@@ -19,7 +19,7 @@ import { PRODUCT_TABLES } from "./tables";
 
 /**
  * Step 1 of the module's tables, as 1.0.0 made them (data contract 1.1; declared in
- * `PRODUCT_TABLES` after step 2's rename of the custom field columns).
+ * `PRODUCT_TABLES` as steps 2 and 3 left them).
  *
  * - Every table but the index carries the common columns: a UUIDv7 `id`, `version`, ISO 8601
  *   `created_at` and `updated_at`, `deleted_at` for a soft delete. Codes, stock codes, barcodes,
@@ -323,9 +323,77 @@ ALTER TABLE product_product RENAME COLUMN ozel_search TO custom_search;
 `;
 
 /**
+ * Step 3's card table, from step 1's text: step 2's names, `labor` among the kinds (no stock,
+ * like a service), `support_days` and `quality_class` (open list, no CHECK).
+ */
+const PRODUCT_TABLE_STEP_3_SQL = (
+  /CREATE TABLE product_product \([^;]*?\n\)/.exec(
+    PRODUCT_SCHEMA_SQL
+  ) as RegExpExecArray
+)[0]
+  .replace("'service')", "'service', 'labor')")
+  .replace("ozel TEXT", "custom_json TEXT")
+  .replace("ozel_search TEXT", "custom_search TEXT")
+  .replace(
+    /\n\)$/,
+    ",\n  support_days INTEGER CHECK (support_days IS NULL OR support_days >= 0),\n  quality_class TEXT\n)"
+  );
+
+/**
+ * Step 3 (2.2.0): a CHECK changes only by a rebuild, and foreign keys stay on inside the
+ * migration's transaction. So the rows go aside with their rowids, the table is made again under
+ * its own name and the rows come back with `defer_foreign_keys` on: other tables' references
+ * (`@handijitcom/domain-stock`'s) never change and the commit checks them. The table's indexes and
+ * triggers (another package's too) are made again from their SQL; the search index is untouched.
+ * A reference with an `ON DELETE` action would act on the drop: such a file is refused.
+ */
+const rebuildProductTable: ModuleStep = (db) => {
+  const acting = db
+    .prepare(
+      `SELECT m.name AS child FROM sqlite_schema m, pragma_foreign_key_list(m.name) f
+       WHERE m.type = 'table' AND f."table" = 'product_product' COLLATE NOCASE AND f.on_delete <> 'NO ACTION'`
+    )
+    .all() as { child: string }[];
+  if (acting.length > 0)
+    throw new Error(
+      `product schema step 3: ${acting.map((row) => row.child).join(", ")} references product_product with an ON DELETE action; the table cannot be rebuilt under it`
+    );
+  const kept = db
+    .prepare(
+      `SELECT sql FROM sqlite_schema
+       WHERE tbl_name = 'product_product' AND type IN ('index', 'trigger') AND sql IS NOT NULL
+       ORDER BY type, name`
+    )
+    .all() as { sql: string }[];
+  const columns = (
+    db.prepare("PRAGMA table_info(product_product)").all() as {
+      name: string;
+    }[]
+  )
+    .map((column) => `"${column.name}"`)
+    .join(", ");
+  const { defer_foreign_keys: deferred } = db
+    .prepare("PRAGMA defer_foreign_keys")
+    .get() as { defer_foreign_keys: number };
+  db.exec("PRAGMA defer_foreign_keys = ON");
+  try {
+    db.exec(`
+CREATE TEMP TABLE product_product_rebuild AS SELECT rowid AS rebuild_rowid, ${columns} FROM main.product_product;
+DROP TABLE main.product_product;
+${PRODUCT_TABLE_STEP_3_SQL};
+INSERT INTO main.product_product (rowid, ${columns}) SELECT rebuild_rowid, ${columns} FROM temp.product_product_rebuild;
+DROP TABLE temp.product_product_rebuild;
+`);
+    for (const { sql } of kept) db.exec(sql);
+  } finally {
+    db.exec(`PRAGMA defer_foreign_keys = ${String(deferred)}`);
+  }
+};
+
+/**
  * Every step, in order: step `n` takes the tables from version `n - 1` to `n`. Step 1 is the
  * tables and the shipped rows of 1.0.0 (no file was made before it); step 2 renames the custom
- * field columns.
+ * field columns; step 3 rebuilds the card's table for `labor`, `support_days` and `quality_class`.
  */
 const PRODUCT_SCHEMA_STEPS: readonly ModuleStep[] = [
   (db: SqlConnection): void => {
@@ -335,6 +403,7 @@ const PRODUCT_SCHEMA_STEPS: readonly ModuleStep[] = [
   (db: SqlConnection): void => {
     db.exec(RENAME_CUSTOM_COLUMNS_SQL);
   },
+  rebuildProductTable,
 ];
 
 /** The version this package's service expects. */

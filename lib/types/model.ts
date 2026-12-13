@@ -4,6 +4,7 @@ import type {
   BARCODE_KINDS,
   EXPIRY_KINDS,
   ISSUE_RULES,
+  PART_QUALITY_CLASSES,
   PRODUCT_CODE_KINDS,
   PRODUCT_KINDS,
   SERIAL_FORMATS,
@@ -37,6 +38,12 @@ type IssueRule = (typeof ISSUE_RULES)[number];
  */
 type SerialFormat =
   (typeof SERIAL_FORMATS)[number] | (string & Record<never, never>);
+/**
+ * A part's quality class: one of `PART_QUALITY_CLASSES`, or one a sector package adds through
+ * `createProductService`'s `qualityClasses` (motor §4.13).
+ */
+type PartQualityClass =
+  (typeof PART_QUALITY_CLASSES)[number] | (string & Record<never, never>);
 type Status = (typeof STATUSES)[number];
 type BarcodeKind = (typeof BARCODE_KINDS)[number];
 /** A product code's kind: one of `PRODUCT_CODE_KINDS`, or one a sector package adds (`codeKinds`). */
@@ -164,7 +171,7 @@ type ProductDetail = {
   priceIncludesVat: boolean;
   /** The ISO 4217 code of the card's prices (`TRY`). */
   currency: string;
-  /** Whether stock is kept for it; always false for a service. */
+  /** Whether stock is kept for it; always false for a service and for labour. */
   trackStock: boolean;
   otv: ProductOtv | null;
   /** GİB's VAT withholding (tevkifat) code the card's sales take (`601`…; three digits). */
@@ -174,6 +181,13 @@ type ProductDetail = {
   /** The income tax withholding (stopaj, `Pct2`) on the card's lines; domain-tax's `stopajRate`. */
   withholdingTaxRate: Pct2 | null;
   weightGrams: number | null;
+  /**
+   * The support period in days (destek süresi): how long a repair with this part or service is
+   * supported; the delivery receipt prints it. Null for none.
+   */
+  supportDays: number | null;
+  /** The part's quality class (`PART_QUALITY_CLASSES` or a sector's); null for none. */
+  qualityClass: PartQualityClass | null;
   description: string;
   status: Status;
   axisIds: AxisId[];
@@ -349,6 +363,7 @@ export type {
   IssueRule,
   ListCursor,
   LookupResult,
+  PartQualityClass,
   PriceList,
   PriceListLine,
   PriceResolution,

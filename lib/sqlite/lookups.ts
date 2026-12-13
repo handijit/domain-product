@@ -10,6 +10,7 @@ import {
   fillText,
   INTERNAL_BARCODE_SERIES,
   internalEan13,
+  STOCKLESS_KINDS,
   SUPPLIER_ITEM_KINDS,
 } from "@handijitcom/domain-product";
 import type {
@@ -36,6 +37,9 @@ import type { Internals } from "./context";
 import { toVariant } from "./products";
 import type { ProductsPart } from "./products";
 import type { ProductSearch } from "./search";
+
+/** The kinds a line picker leaves out, as an SQL list (`'service', 'labor'`). */
+const STOCKLESS_SQL = STOCKLESS_KINDS.map((kind) => `'${kind}'`).join(", ");
 
 /** A variant with what a document line needs of its product. */
 type VariantInfo = Variant & {
@@ -537,7 +541,7 @@ const createLookups = (
 
   /**
    * Variants for a document line picker: active variants of active products that are not
-   * services, best match first (by name in Turkish order without a query). The limit keeps the
+   * services or labour (`STOCKLESS_KINDS`), best match first (by name in Turkish order without a query). The limit keeps the
    * best matches: the rows are ordered by the search's rank before they are cut.
    */
   const pick = (query: string, limit = 50): VariantPick[] => {
@@ -564,7 +568,7 @@ const createLookups = (
        FROM product_product p JOIN product_variant v ON v.product_id = p.id AND v.deleted_at IS NULL
        JOIN product_unit u ON u.id = p.base_unit_id
        ${ids === null ? "" : "JOIN json_each(?) found ON found.value = p.id"}
-       WHERE p.deleted_at IS NULL AND p.status = 'active' AND v.status = 'active' AND p.kind <> 'service'
+       WHERE p.deleted_at IS NULL AND p.status = 'active' AND v.status = 'active' AND p.kind NOT IN (${STOCKLESS_SQL})
        ORDER BY ${ids === null ? "p.name_sort, p.id" : "found.key"}, v.sort LIMIT ?`,
       ...(ids === null ? [] : [JSON.stringify(ids)]),
       limit

@@ -140,10 +140,21 @@ const product = defineTable({
     custom_json: { type: "json", specName: "ozel_alanlar" },
     custom_search: { type: "text" },
     parts_changes: { type: "integer" },
+    // Step 3 (2.2.0).
+    support_days: {
+      type: "integer",
+      nullable: true,
+      specName: "destek_suresi_gun",
+    },
+    quality_class: {
+      type: "text",
+      nullable: true,
+      specName: "parca_kalite_sinifi",
+    },
   },
   search: ["code", "name", "brand", "custom_search"],
   description:
-    "A product card: its code, name, group, base unit, tracking and expiry rules, taxes (VAT, ÖTV, withholding, exemption, stopaj), price currency and custom fields.",
+    "A product card: its code, name, group, base unit, tracking and expiry rules, taxes (VAT, ÖTV, withholding, exemption, stopaj), price currency, support period, part quality class and custom fields.",
 });
 
 const productAxis = defineTable({

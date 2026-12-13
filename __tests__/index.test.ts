@@ -17,12 +17,14 @@ const PURE_EXPORTS = [
   "MAX_AXES",
   "MAX_UNIT_DECIMALS",
   "MAX_VARIANTS",
+  "PART_QUALITY_CLASSES",
   "PRODUCT_CODE_KINDS",
   "PRODUCT_CODE_SERIES",
   "PRODUCT_KINDS",
   "SEED_AXES",
   "SERIAL_FORMATS",
   "STATUSES",
+  "STOCKLESS_KINDS",
   "SUPPLIER_ITEM_KINDS",
   "SYSTEM_UNITS",
   "TRACKING_KINDS",
@@ -75,7 +77,7 @@ describe("public entry points", () => {
   test("should work through the barrels", () => {
     expect(pure.isValidEan13(pure.internalEan13("2900000", 1))).toBe(true);
     expect(pure.SYSTEM_UNITS).toHaveLength(17);
-    expect(sqlite.PRODUCT_SCHEMA_VERSION).toBe(2);
+    expect(sqlite.PRODUCT_SCHEMA_VERSION).toBe(3);
     expect(sqlite.systemUnitId("adet")).toBe(sqlite.SEED_IDS.units[0]);
     expect(testing.productInput("A").variants).toHaveLength(1);
   });

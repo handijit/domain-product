@@ -1,7 +1,7 @@
 // The module's lists and the rows it ships. A closed list is the CHECK of its column in
-// `PRODUCT_SCHEMA_SQL`; the two a sector package extends (product code kinds and serial formats,
-// motor §4.13) have no CHECK and are checked by the service against the list plus
-// `createProductService`'s `codeKinds` and `serialFormats`. The screens read the same lists.
+// `PRODUCT_SCHEMA_SQL` (or of a later step); the three a sector package extends (product code
+// kinds, serial formats and part quality classes, motor §4.13) have no CHECK and are checked by the service against the list plus
+// `createProductService`'s `codeKinds`, `serialFormats` and `qualityClasses`. The screens read the same lists.
 
 /** What a unit measures. */
 const UNIT_KINDS = [
@@ -14,8 +14,20 @@ const UNIT_KINDS = [
   "time",
 ] as const;
 
-/** How a product is kept: stock, consumable, fixed asset, or a service that has no stock. */
-const PRODUCT_KINDS = ["stock", "consumable", "asset", "service"] as const;
+/**
+ * How a product is kept: stock, consumable, fixed asset, a service, or labour (a technician's
+ * work, billed by time). A service and labour never keep stock (`STOCKLESS_KINDS`).
+ */
+const PRODUCT_KINDS = [
+  "stock",
+  "consumable",
+  "asset",
+  "service",
+  "labor",
+] as const;
+
+/** The kinds that never keep stock: their cards read `trackStock: false` and never move. */
+const STOCKLESS_KINDS = ["service", "labor"] as const;
 
 /** How a product's pieces are told apart: not at all, by lot, by serial number. */
 const TRACKING_KINDS = ["none", "lot", "serial"] as const;
@@ -32,6 +44,13 @@ const ISSUE_RULES = ["fefo", "fifo", "free"] as const;
  * is `@handijitcom/domain-stock`'s `serialFormats`).
  */
 const SERIAL_FORMATS = ["free", "imei"] as const;
+
+/**
+ * The part quality classes every file knows: the maker's original part, or an equivalent. A
+ * sector package adds its own by name (`createProductService`'s `qualityClasses`: a service
+ * pack, a used part); the column has no CHECK.
+ */
+const PART_QUALITY_CLASSES = ["original", "equivalent"] as const;
 
 /** A record's state: passive records stay in history and reports but leave pickers. */
 const STATUSES = ["active", "passive"] as const;
@@ -157,12 +176,14 @@ export {
   MAX_AXES,
   MAX_UNIT_DECIMALS,
   MAX_VARIANTS,
+  PART_QUALITY_CLASSES,
   PRODUCT_CODE_KINDS,
   PRODUCT_CODE_SERIES,
   PRODUCT_KINDS,
   SEED_AXES,
   SERIAL_FORMATS,
   STATUSES,
+  STOCKLESS_KINDS,
   SUPPLIER_ITEM_KINDS,
   SYSTEM_UNITS,
   TRACKING_KINDS,
