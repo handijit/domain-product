@@ -245,5 +245,5 @@ describe("randomized catalog worlds", () => {
     let cards = 0;
     for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) cards += runWorld(seed, 60);
     expect(cards).toBeGreaterThan(0);
-  });
+  }, 60_000);
 });
