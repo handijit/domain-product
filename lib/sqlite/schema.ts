@@ -391,9 +391,29 @@ DROP TABLE temp.product_product_rebuild;
 };
 
 /**
+ * Step 4 (2.3.0, the owner's brief of 18 Dec 2026, O13): a service's or labour's kind of work and
+ * its hours, and the parts a card brings along (`product_component`).
+ */
+const PRODUCT_STEP_4_SQL = `
+ALTER TABLE product_product ADD COLUMN work_type TEXT;
+ALTER TABLE product_product ADD COLUMN work_hours INTEGER
+  CHECK (work_hours IS NULL OR work_hours BETWEEN 1 AND 999);
+CREATE TABLE product_component (
+  ${COMMON_COLUMNS_SQL},
+  product_id TEXT NOT NULL REFERENCES product_product (id),
+  part_id TEXT NOT NULL REFERENCES product_product (id),
+  quantity INTEGER NOT NULL CHECK (quantity > 0),
+  sort INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX product_component_product_idx ON product_component (product_id) WHERE deleted_at IS NULL;
+CREATE INDEX product_component_part_idx ON product_component (part_id) WHERE deleted_at IS NULL;
+`;
+
+/**
  * Every step, in order: step `n` takes the tables from version `n - 1` to `n`. Step 1 is the
  * tables and the shipped rows of 1.0.0 (no file was made before it); step 2 renames the custom
- * field columns; step 3 rebuilds the card's table for `labor`, `support_days` and `quality_class`.
+ * field columns; step 3 rebuilds the card's table for `labor`, `support_days` and `quality_class`;
+ * step 4 adds `work_type`, `work_hours` and the card's parts (`product_component`).
  */
 const PRODUCT_SCHEMA_STEPS: readonly ModuleStep[] = [
   (db: SqlConnection): void => {
@@ -404,6 +424,9 @@ const PRODUCT_SCHEMA_STEPS: readonly ModuleStep[] = [
     db.exec(RENAME_CUSTOM_COLUMNS_SQL);
   },
   rebuildProductTable,
+  (db: SqlConnection): void => {
+    db.exec(PRODUCT_STEP_4_SQL);
+  },
 ];
 
 /** The version this package's service expects. */

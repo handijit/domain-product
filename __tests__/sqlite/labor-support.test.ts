@@ -254,7 +254,7 @@ const snapshot = (db: DatabaseSync) => ({
     .all(),
   schema: db
     .prepare(
-      "SELECT type, name, tbl_name, sql FROM sqlite_schema WHERE name NOT IN ('product_product', 'product_schema') ORDER BY name"
+      "SELECT type, name, tbl_name, sql FROM sqlite_schema WHERE name NOT IN ('product_product', 'product_schema') AND tbl_name <> 'product_component' ORDER BY name"
     )
     .all(),
   search: db
@@ -266,8 +266,9 @@ describe("schema step 3 (2.2.0)", { timeout: 30_000 }, () => {
   it("rebuilds a 2.1 file's card table and keeps its rows, indexes, trigger, search and every reference", () => {
     const db = openFile21();
     const before = snapshot(db);
-    expect(migrateProductSchema(db)).toEqual({ from: 2, to: 3 });
-    expect(productSchemaVersion(db)).toBe(3);
+    // Step 3, then step 4 (2.3.0) adds its columns and table beside the rebuilt card table.
+    expect(migrateProductSchema(db)).toEqual({ from: 2, to: 4 });
+    expect(productSchemaVersion(db)).toBe(4);
     expect(snapshot(db)).toEqual(before);
     expect(db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
     expect(db.prepare("PRAGMA defer_foreign_keys").get()).toEqual({
@@ -280,7 +281,12 @@ describe("schema step 3 (2.2.0)", { timeout: 30_000 }, () => {
         name: string;
       }[]
     ).map((column) => column.name);
-    expect(columns.slice(-2)).toEqual(["support_days", "quality_class"]);
+    expect(columns.slice(-4)).toEqual([
+      "support_days",
+      "quality_class",
+      "work_type",
+      "work_hours",
+    ]);
     for (const column of Object.keys(PRODUCT_TABLES.product.columns))
       expect(columns).toContain(column);
     expect(
@@ -364,7 +370,7 @@ describe("schema step 3 (2.2.0)", { timeout: 30_000 }, () => {
     const db = openFile21();
     db.exec("BEGIN");
     db.exec("PRAGMA defer_foreign_keys = ON");
-    expect(migrateProductSchema(db)).toEqual({ from: 2, to: 3 });
+    expect(migrateProductSchema(db)).toEqual({ from: 2, to: 4 });
     expect(db.prepare("PRAGMA defer_foreign_keys").get()).toEqual({
       defer_foreign_keys: 1,
     });

@@ -102,6 +102,7 @@ type Internals = {
     readonly productUnit: Store;
     readonly barcode: Store;
     readonly productCode: Store;
+    readonly component: Store;
     readonly supplierItem: Store;
     readonly unitAlias: Store;
     readonly priceList: Store;
@@ -182,6 +183,7 @@ const makeInternals = (
       productUnit: store("productUnit"),
       barcode: store("barcode"),
       productCode: store("productCode"),
+      component: store("component"),
       supplierItem: store("supplierItem"),
       unitAlias: store("unitAlias"),
       priceList: store("priceList"),

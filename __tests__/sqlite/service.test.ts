@@ -421,6 +421,8 @@ describe("migrateProductSchema", () => {
       custom_json: '{"renk":"mavi"}',
       custom_search: "mavi",
     });
+    // The later steps keep them too; the service reads a file of its own version.
+    migrateProductSchema(db);
     expect(
       createProductService(createDataContext(db)).products.get(id as never)
         ?.customJson

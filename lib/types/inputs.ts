@@ -150,6 +150,15 @@ type ProductInput = {
   weightGrams?: number | null;
   /** The support period in whole days from 0; null for none. Left out, the card keeps its own. */
   supportDays?: number | null;
+  /** The kind of work (up to 64 characters); null or blank for none. Left out, the card keeps its own. */
+  workType?: string | null;
+  /** How long the work takes, whole hours from 1 to 999; null for none. Left out, the card keeps its own. */
+  workHours?: number | null;
+  /**
+   * The parts the card brings along: live goods cards (not a service or labour, not itself), each
+   * once, with a quantity above 0. Left out, the card keeps its own; empty clears them.
+   */
+  components?: readonly { productId: ProductId; quantity: number }[];
   /**
    * The part's quality class (`PART_QUALITY_CLASSES` or one `createProductService`'s
    * `qualityClasses` adds); null for none. Left out, the card keeps its own.

@@ -177,6 +177,9 @@ type Normal = {
   weightGrams: number | null | false;
   supportDays: number | null | false | undefined;
   qualityClass: PartQualityClass | null | undefined;
+  workType: string | null | false | undefined;
+  workHours: number | null | false | undefined;
+  components: { productId: string; quantity: number }[] | undefined;
   description: string;
   status: Status;
   axisIds: AxisId[];
@@ -217,6 +220,17 @@ type Lists = {
   readonly codeKinds: readonly string[];
   readonly serialFormats: readonly string[];
   readonly qualityClasses: readonly string[];
+};
+
+/** A kind of work: trimmed, blank as none, longer than 64 characters refused (false). */
+const workTypeOf = (
+  value: string | null | undefined
+): string | null | false | undefined => {
+  if (value === undefined || value === null) return value;
+  if (typeof value !== "string")
+    throw new TypeError("products.save: workType must be a string or null");
+  const trimmed = value.trim();
+  return trimmed === "" ? null : trimmed.length > 64 ? false : trimmed;
 };
 
 const normalize = (input: ProductInput, lists: Lists): Normal => {
@@ -270,6 +284,24 @@ const normalize = (input: ProductInput, lists: Lists): Normal => {
             "original",
             "qualityClass"
           ),
+    workType: workTypeOf(input.workType),
+    workHours:
+      input.workHours === undefined
+        ? undefined
+        : input.workHours === null
+          ? null
+          : Number.isSafeInteger(input.workHours) &&
+              input.workHours >= 1 &&
+              input.workHours <= 999
+            ? input.workHours
+            : false,
+    components:
+      input.components === undefined
+        ? undefined
+        : input.components.map((component) => ({
+            productId: String(component.productId),
+            quantity: component.quantity,
+          })),
     description:
       input.description === undefined
         ? ""
@@ -337,6 +369,8 @@ type ProductRow = {
   weight_g: number | null;
   support_days: number | null;
   quality_class: string | null;
+  work_type: string | null;
+  work_hours: number | null;
   description: string;
   status: Status;
   custom_json: string;
@@ -551,6 +585,18 @@ const createProducts = (
       weightGrams: row.weight_g,
       supportDays: row.support_days,
       qualityClass: row.quality_class,
+      workType: row.work_type,
+      workHours: row.work_hours,
+      components: x
+        .all<{ part_id: string; quantity: number }>(
+          `SELECT part_id, quantity FROM product_component
+           WHERE product_id = ? AND deleted_at IS NULL ORDER BY sort, created_at, id`,
+          productId
+        )
+        .map((component) => ({
+          productId: component.part_id,
+          quantity: component.quantity as Qty4,
+        })),
       description: row.description,
       status: row.status,
       axisIds,
@@ -746,6 +792,31 @@ const createProducts = (
     if (input.shelfLifeDays === false) add("shelfLifeDays", t.shelfLifeInvalid);
     if (input.weightGrams === false) add("weightGrams", t.weightInvalid);
     if (input.supportDays === false) add("supportDays", t.supportDaysInvalid);
+    if (input.workType === false) add("workType", t.workTypeInvalid);
+    if (input.workHours === false) add("workHours", t.workHoursInvalid);
+    if (input.components !== undefined) {
+      const seen = new Set<string>();
+      for (const component of input.components) {
+        const field = `components.${component.productId}`;
+        if (seen.has(component.productId)) add(field, t.componentTwice);
+        seen.add(component.productId);
+        if (
+          !Number.isSafeInteger(component.quantity) ||
+          component.quantity <= 0
+        )
+          add(field, t.componentQuantity);
+        if (input.id !== null && component.productId === input.id) {
+          add(field, t.componentSelf);
+          continue;
+        }
+        const part = x.get<{ kind: ProductKind }>(
+          "SELECT kind FROM product_product WHERE id = ? AND deleted_at IS NULL",
+          component.productId
+        );
+        if (part === undefined) add(field, t.componentMissing);
+        else if (isStockless(part.kind)) add(field, t.componentNotGoods);
+      }
+    }
     if (input.custom !== undefined) {
       if (
         !isJsonObject(input.custom.custom_json) ||
@@ -973,6 +1044,8 @@ const createProducts = (
       ),
       support_days: keep(card.supportDays, before?.supportDays ?? null),
       quality_class: keep(card.qualityClass, before?.qualityClass ?? null),
+      work_type: keep(card.workType, before?.workType ?? null),
+      work_hours: keep(card.workHours, before?.workHours ?? null),
     };
   };
 
@@ -1259,6 +1332,42 @@ const createProducts = (
             diff
           );
       }
+    }
+
+    // The parts the card brings along: matched by their part, in the given order; left out, kept.
+    if (card.components !== undefined) {
+      const componentRows = isNew
+        ? []
+        : stores.component.list({
+            where: "product_id = ?",
+            params: [productId],
+          });
+      const componentPairs = pairByKey(
+        card.components,
+        componentRows,
+        (component) => component.productId,
+        (row) => row.part_id as string
+      );
+      for (const row of componentPairs.left)
+        stores.component.remove(row.id as string, row.version as number);
+      componentPairs.pairs.forEach(([component, row], sort) => {
+        const patch = { quantity: component.quantity, sort };
+        if (row === undefined)
+          stores.component.insert({
+            ...patch,
+            product_id: productId,
+            part_id: component.productId,
+          });
+        else {
+          const diff = changed(row, patch);
+          if (Object.keys(diff).length > 0)
+            stores.component.update(
+              row.id as string,
+              row.version as number,
+              diff
+            );
+        }
+      });
     }
 
     // A change of the card's parts alone moves the card's version too (the optimistic lock of

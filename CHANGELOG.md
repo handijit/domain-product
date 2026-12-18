@@ -6,6 +6,20 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-12-18
+
+The owner's brief of 18 Dec 2026 (O13, oto servis Hizmetler): a service card's kind of work, its
+hours and the parts it brings along.
+
+### Added
+
+- `workType` (up to 64 characters) and `workHours` (whole hours 1 to 999) on a card; left out of
+  a save, the card keeps its own.
+- `components`: the parts a card brings along (`ProductComponent`: a live goods card and its
+  quantity above 0, each once, not the card itself), in order, in the new `product_component`
+  table; left out of a save, kept; empty, cleared.
+- Schema step 4 (`PRODUCT_SCHEMA_VERSION` 4): the two columns and the table.
+
 ## [2.2.0] - 2026-12-13
 
 The service engine's `catalog.product` card (engine-service-and-work-order §6): labour beside

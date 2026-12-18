@@ -151,6 +151,9 @@ const product = defineTable({
       nullable: true,
       specName: "parca_kalite_sinifi",
     },
+    // Step 4 (2.3.0).
+    work_type: { type: "text", nullable: true, specName: "is_turu" },
+    work_hours: { type: "integer", nullable: true, specName: "sure_saat" },
   },
   search: ["code", "name", "brand", "custom_search"],
   description:
@@ -255,6 +258,24 @@ const productCode = defineTable({
   },
   description:
     "An OEM, equivalent, manufacturer, supplier or old code of a product; found by search and lookups.",
+});
+
+const component = defineTable({
+  name: "product_component",
+  prefix: PREFIX,
+  class: "main",
+  columns: {
+    product_id: { type: "id", references: "product_product" },
+    part_id: {
+      type: "id",
+      references: "product_product",
+      specName: "parca_id",
+    },
+    quantity: { type: "integer", scale: "qty4", specName: "miktar" },
+    sort: { type: "integer" },
+  },
+  description:
+    "A part a service or labour card brings along, with its quantity (the part's price is its own).",
 });
 
 const supplierItem = defineTable({
@@ -363,6 +384,7 @@ const PRODUCT_TABLES = Object.freeze({
   productUnit,
   barcode,
   productCode,
+  component,
   supplierItem,
   unitAlias,
   priceList,

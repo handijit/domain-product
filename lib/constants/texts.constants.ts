@@ -78,6 +78,15 @@ const PRODUCT_TEXTS = {
     laborStock: "İşçilik için stok tutulmaz.",
     supportDaysInvalid:
       "Destek süresi sıfır ya da daha büyük bir gün sayısı olmalı.",
+    workTypeInvalid: "İş türü en çok 64 karakter olabilir.",
+    workHoursInvalid: "Süre 1 ile 999 arasında tam saat olmalı.",
+    componentMissing:
+      "Parça bulunamadı; silinmiş ya da hiç eklenmemiş olabilir.",
+    componentNotGoods:
+      "Yalnız stoklu bir parça eklenir; hizmet ya da işçilik eklenmez.",
+    componentSelf: "Bir kart kendi parçası olamaz.",
+    componentTwice: "Aynı parça bir kez eklenir.",
+    componentQuantity: "Parçanın adedi sıfırdan büyük olmalı.",
     otvRateInvalid: "ÖTV oranı sıfır ya da daha büyük olmalı.",
     otvAmountInvalid: "ÖTV tutarı sıfır ya da daha büyük olmalı.",
     otvCodeInvalid: "ÖTV vergi türü kodu dört rakam olmalı (0071 gibi).",

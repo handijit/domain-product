@@ -125,6 +125,17 @@ type ProductCode = {
   accountId: AccountId | null;
 };
 /** A stored product code with its id and lock (`codes.list`). */
+/**
+ * A part a service or labour card brings along (3.0 of the owner's 18 Dec 2026 brief, O13): a
+ * goods card and its quantity in the card's base unit. The part's price is its own, never kept
+ * here.
+ */
+type ProductComponent = {
+  productId: ProductId;
+  /** `Qty4`: 1 adet is 10 000; more than 0. */
+  quantity: Qty4;
+};
+
 type ProductCodeRecord = ProductCode & {
   id: ProductCodeId;
   version: number;
@@ -188,6 +199,15 @@ type ProductDetail = {
   supportDays: number | null;
   /** The part's quality class (`PART_QUALITY_CLASSES` or a sector's); null for none. */
   qualityClass: PartQualityClass | null;
+  /**
+   * The kind of work a service or labour card is (the program's own code, an oto servis work type
+   * `BAKIM`); null for none.
+   */
+  workType: string | null;
+  /** How long the work takes, in whole hours; null for none. */
+  workHours: number | null;
+  /** The parts the card brings along, in order (a service's parts); empty for none. */
+  components: ProductComponent[];
   description: string;
   status: Status;
   axisIds: AxisId[];
@@ -369,6 +389,7 @@ export type {
   PriceResolution,
   PriceSource,
   ProductCode,
+  ProductComponent,
   ProductCodeKind,
   ProductCodeRecord,
   ProductDetail,

@@ -77,7 +77,7 @@ describe("public entry points", () => {
   test("should work through the barrels", () => {
     expect(pure.isValidEan13(pure.internalEan13("2900000", 1))).toBe(true);
     expect(pure.SYSTEM_UNITS).toHaveLength(17);
-    expect(sqlite.PRODUCT_SCHEMA_VERSION).toBe(3);
+    expect(sqlite.PRODUCT_SCHEMA_VERSION).toBe(4);
     expect(sqlite.systemUnitId("adet")).toBe(sqlite.SEED_IDS.units[0]);
     expect(testing.productInput("A").variants).toHaveLength(1);
   });

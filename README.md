@@ -346,7 +346,9 @@ accountDiscountRate?, date, quantity })` tries the document's list, then the acc
   `rate`, or `fixed` with `perUnit`, and GİB's four-digit list code), `withholdingCode` and
   `exemptionCode` (GİB's three-digit codes), `withholdingTaxRate` (stopaj), `supportDays` (the
   support period in whole days, which the service engine's delivery receipt prints) and
-  `qualityClass` (the part's quality class). Each one left out of a save keeps the card's own, so the stock engine's saves never clear them. The codes are
+  `qualityClass` (the part's quality class), `workType` (a service's or labour's kind of work,
+  the program's own code, up to 64 characters), `workHours` (how long it takes, whole hours 1 to 999) and `components` (the parts the card brings along: live goods cards, each once, not
+  itself, with a quantity above 0; their prices are their own). Each one left out of a save keeps the card's own, so the stock engine's saves never clear them. The codes are
   checked for their form here and against GİB's lists on the document's day by
   `@handijitcom/domain-tax`. An ÖTV whose kind and amount a field-by-field sync merge split reads as
   none (no CHECK ties the columns, so the merge never fails).
@@ -449,6 +451,9 @@ untouched. A file where a reference to the card has an `ON DELETE` action is ref
 | —                                                 | `supportDays` (`support_days`, whole days from 0, null for none)       |
 | —                                                 | `qualityClass` (`quality_class`: `original`, `equivalent`, a sector's) |
 | `PRODUCT_SCHEMA_VERSION` 2                        | 3                                                                      |
+
+2.3.0 (step 4) adds `workType` (`work_type`), `workHours` (`work_hours`) and `components`
+(`product_component`: `part_id`, `quantity` in `Qty4`, `sort`); `PRODUCT_SCHEMA_VERSION` 4.
 
 ## Bundle size
 
