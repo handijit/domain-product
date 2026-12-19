@@ -126,9 +126,8 @@ type ProductCode = {
 };
 /** A stored product code with its id and lock (`codes.list`). */
 /**
- * A part a service or labour card brings along (3.0 of the owner's 18 Dec 2026 brief, O13): a
- * goods card and its quantity in the card's base unit. The part's price is its own, never kept
- * here.
+ * A part a service or labour card brings along (program-docs ux/oto-servis.md §1.11): a goods
+ * card and its quantity in the card's base unit. The part's price is its own, never kept here.
  */
 type ProductComponent = {
   productId: ProductId;

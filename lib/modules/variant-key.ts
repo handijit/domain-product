@@ -1,6 +1,6 @@
 import type { AxisValues } from "../types/model";
 
-// The size × colour model of a product with options (motor §15 S2): a product names its axes in
+// The size × colour model of a product with options: a product names its axes in
 // its order, each variant one value of each. Pure: the card screen, the document grid and the
 // service share it.
 

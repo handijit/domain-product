@@ -34,7 +34,7 @@ movement or reservation: those are `@handijitcom/domain-stock`'s (catalog Ç9).
   unit, a variant on a document stays) and follows the card; a hook that throws undoes the write.
 - **Behaviour of Stok Takip 1.0, kept**: the product card's rules and sentences, the barcode,
   stock code and product code lookup with the default purchase and sale unit, linking an unknown
-  barcode (motor §15 S1), the variant grid (S2), axis value renames that relabel every variant,
+  barcode, the variant grid, axis value renames that relabel every variant,
   groups whose removal moves their products up, the shipped units whose symbol and kind stay.
   Its tests are ported here (`catalog`, `axes`, `barcode-link`, `factor-change`,
   `catalog-remove`, `product-remove-counted`, `variant-grid.helper`, the variant part of
@@ -228,7 +228,7 @@ The indexes and the query each one carries:
 | `ProductError`, `isProductError`, `reviveProductError`, `invalidFields`                                                                                                     | The refusal: data's `ServiceError` with `INVALID`, `NOT_FOUND`, `CONFLICT` and the fields to correct.                                                                                                                                                     |
 | `PRODUCT_TEXTS`, `mergeProductTexts(overrides)`, `fillText(text, values)`                                                                                                   | Every sentence (Turkish, 1.0's wording); a program replaces any of them.                                                                                                                                                                                  |
 | `ean13CheckDigit`, `isValidEan13`, `internalEan13(prefix, value)`                                                                                                           | EAN-13 check digits; the shop's own codes (`2900000…`).                                                                                                                                                                                                   |
-| `variantKey`, `defaultSku`, `variantLabel`, `combinations`, `combinationCount`, `variantGrid`                                                                               | The size × colour model: keys, default stock codes, labels, the combinations of chosen values, the S2 grid.                                                                                                                                               |
+| `variantKey`, `defaultSku`, `variantLabel`, `combinations`, `combinationCount`, `variantGrid`                                                                               | The size × colour model: keys, default stock codes, labels, the combinations of chosen values, the grid.                                                                                                                                                  |
 | `UNIT_KINDS`, `PRODUCT_KINDS`, `STOCKLESS_KINDS`, `TRACKING_KINDS`, `EXPIRY_KINDS`, `ISSUE_RULES`, `SERIAL_FORMATS`, `PART_QUALITY_CLASSES`, `STATUSES`, `BARCODE_KINDS`, … | The lists: a closed one is the CHECK of its column; `PRODUCT_CODE_KINDS`, `SERIAL_FORMATS` and `PART_QUALITY_CLASSES` a sector package extends (`codeKinds`, `serialFormats`, `qualityClasses`). `STOCKLESS_KINDS` (`service`, `labor`) never keep stock. |
 | `SYSTEM_UNITS`, `SEED_AXES`, `BASE_FACTOR`, `PRODUCT_CODE_SERIES`, `INTERNAL_BARCODE_SERIES`, `MAX_AXES`, `MAX_VARIANTS`                                                    | The shipped rows (1.0's ids 1–17 and 1–4 / 1–14), the base factor (10 000) and the series.                                                                                                                                                                |
 
@@ -400,7 +400,7 @@ Stock extraction §5.1 sketches this service face; where the package differs, an
 
 ## Migrating from @handijit/domain-product
 
-1.0.0 is 0.2.0 under the `@handijitcom` scope with the owner's decisions taken before the first
+1.0.0 is 0.2.0 under the `@handijitcom` scope with the changes made before the first
 release. An archive build and this one were run side by side on 138,026 random calls of the pure
 functions and 60,000 service calls on SQLite (names mapped); every difference is one of these:
 

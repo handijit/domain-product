@@ -35,7 +35,7 @@ type ProductService = {
   readonly barcodes: {
     /** A scanned or typed code: a barcode, then a stock code, then a product code. */
     readonly lookup: LookupsPart["lookup"];
-    /** Links an unknown code to a variant, in a unit of its product (motor §15 S1). */
+    /** Links an unknown code to a variant, in a unit of its product. */
     readonly link: LookupsPart["link"];
     readonly unlink: LookupsPart["unlink"];
     /** A new internal EAN-13 no live barcode has. */

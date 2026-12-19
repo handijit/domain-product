@@ -216,7 +216,7 @@ const createLookups = (
         )?.id;
 
   /**
-   * Links a code that matched nothing to a variant (motor §15 S1: an unknown barcode is scanned,
+   * Links a code that matched nothing to a variant (an unknown barcode is scanned,
    * the screen offers to link it, the second scan finds the product). `unitId` is the unit the
    * code stands for: the base unit (or null) or one of the product's units (a carton barcode).
    */

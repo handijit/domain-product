@@ -31,8 +31,8 @@ const cartonProduct = (service: ReturnType<typeof openService>["service"]) => {
   return { productId, variantId };
 };
 
-describe("[S1] an unknown barcode linked to a product", () => {
-  it("[S1] finds the product on the second scan, in the unit the code was linked to", () => {
+describe("an unknown barcode linked to a product", () => {
+  it("finds the product on the second scan, in the unit the code was linked to", () => {
     const { service, log } = openService();
     const { productId, variantId } = cartonProduct(service);
     const code = "2990000000059";

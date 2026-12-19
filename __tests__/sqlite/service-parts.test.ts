@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { productInput } from "../../lib/testing";
 import { openService } from "../support/db";
 
-// 2.3.0 (the owner's brief of 18 Dec 2026, O13): a service card's kind of work, its hours and
+// 2.3.0 (program-docs ux/oto-servis.md §1.11 Hizmetler): a service card's kind of work, its hours and
 // the parts it brings along.
 
 const issuesOf = (

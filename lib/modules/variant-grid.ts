@@ -13,7 +13,7 @@ type VariantGrid = {
 };
 
 /**
- * The size × colour grid of a product (motor §15 S2, "mal kabulde ızgaraya miktar girilir"):
+ * The size × colour grid of a product (goods receipt enters quantities into the grid):
  * the last axis across, the others down, each cell one active variant. A product with one axis
  * has one column; a combination the product does not have is an empty cell; a row without any
  * variant is left out.

@@ -391,7 +391,7 @@ DROP TABLE temp.product_product_rebuild;
 };
 
 /**
- * Step 4 (2.3.0, the owner's brief of 18 Dec 2026, O13): a service's or labour's kind of work and
+ * Step 4 (2.3.0, program-docs ux/oto-servis.md §1.11): a service's or labour's kind of work and
  * its hours, and the parts a card brings along (`product_component`).
  */
 const PRODUCT_STEP_4_SQL = `
