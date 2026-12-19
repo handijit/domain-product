@@ -158,13 +158,12 @@ describe("products.list", () => {
   });
 });
 
-describe("products: bulk actions and counts", () => {
+describe("products: bulk actions", () => {
   it("skips a product that is gone and tells no status change when nothing changed", () => {
     const { service, log } = openService();
     const id = service.products.save(productInput("A"));
     service.products.save(productInput("B", { status: "passive" }));
     const gone = "0193a3c4-7e21-7a3b-9c4d-000000000001" as never;
-    expect(service.products.countActive()).toBe(1);
     expect(service.products.setStatus([gone], "passive")).toEqual({
       done: 0,
       skipped: [{ id: gone, code: "NOT_FOUND", reason: "Ürün bulunamadı." }],

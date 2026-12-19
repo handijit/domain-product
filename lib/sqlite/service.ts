@@ -113,7 +113,6 @@ const createProductService = (
       setStatus: products.setStatus,
       remove: products.remove,
       nextCode: products.nextCode,
-      countActive: products.countActive,
     }),
     variants: Object.freeze({
       get: lookups.getVariant,

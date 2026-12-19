@@ -463,8 +463,6 @@ type ProductsPart = {
   readonly remove: (ids: readonly ProductId[]) => BulkResult;
   /** The next free code of the series (`U000001`). */
   readonly nextCode: () => string;
-  /** Live, active cards. */
-  readonly countActive: () => number;
   /** The live variant rows of a card, in its order (for the other parts). */
   readonly variantRows: (productId: string) => VariantRow[];
 };
@@ -1521,14 +1519,6 @@ const createProducts = (
     return candidate;
   };
 
-  /** The number of live, active products (the trial's `urun` counter counts its own way). */
-  const countActive = (): number =>
-    (
-      x.get<{ n: number }>(
-        "SELECT COUNT(*) AS n FROM product_product WHERE deleted_at IS NULL AND status = 'active'"
-      ) as { n: number }
-    ).n;
-
   return {
     get,
     list,
@@ -1536,7 +1526,6 @@ const createProducts = (
     setStatus,
     remove,
     nextCode,
-    countActive,
     variantRows,
   };
 };

@@ -6,6 +6,13 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.0.0] - 2026-12-19
+
+### Removed
+
+- **Breaking:** `products.countActive()`. It counted the active cards for a trial limit; the
+  license-key model (D43) has no trial and no limits.
+
 ## [2.3.0] - 2026-12-18
 
 The owner's brief of 18 Dec 2026 (O13, oto servis Hizmetler): a service card's kind of work, its
