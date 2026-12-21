@@ -230,6 +230,8 @@ The indexes and the query each one carries:
 | `ean13CheckDigit`, `isValidEan13`, `internalEan13(prefix, value)`                                                                                                           | EAN-13 check digits; the shop's own codes (`2900000…`).                                                                                                                                                                                                   |
 | `variantKey`, `defaultSku`, `variantLabel`, `combinations`, `combinationCount`, `variantGrid`                                                                               | The size × colour model: keys, default stock codes, labels, the combinations of chosen values, the grid.                                                                                                                                                  |
 | `UNIT_KINDS`, `PRODUCT_KINDS`, `STOCKLESS_KINDS`, `TRACKING_KINDS`, `EXPIRY_KINDS`, `ISSUE_RULES`, `SERIAL_FORMATS`, `PART_QUALITY_CLASSES`, `STATUSES`, `BARCODE_KINDS`, … | The lists: a closed one is the CHECK of its column; `PRODUCT_CODE_KINDS`, `SERIAL_FORMATS` and `PART_QUALITY_CLASSES` a sector package extends (`codeKinds`, `serialFormats`, `qualityClasses`). `STOCKLESS_KINDS` (`service`, `labor`) never keep stock. |
+| `PRODUCT_FIELDS`, `PRODUCT_SORT_FIELDS`                                                                                                                                     | The product record's fields as `@handijitcom/engine-kit`'s `defineRecord` takes them, and the ones its list can be ordered by (see [The card as an engine's record](#the-card-as-an-engines-record)).                                                     |
+| `replaceFirstCode(codes, kind, code)`                                                                                                                                       | A card's codes with `code` in the place of the first of its kind, for a form that shows one code of a kind (an OEM no).                                                                                                                                   |
 | `SYSTEM_UNITS`, `SEED_AXES`, `BASE_FACTOR`, `PRODUCT_CODE_SERIES`, `INTERNAL_BARCODE_SERIES`, `MAX_AXES`, `MAX_VARIANTS`                                                    | The shipped rows (1.0's ids 1–17 and 1–4 / 1–14), the base factor (10 000) and the series.                                                                                                                                                                |
 
 Types: the ids (`ProductId`, `VariantId`, `UnitId`, `ProductUnitId`, `AxisId`, `AxisValueId`,
@@ -238,10 +240,12 @@ Types: the ids (`ProductId`, `VariantId`, `UnitId`, `ProductUnitId`, `AxisId`, `
 `ProductCodeRecord`, `LookupResult`, `VariantPick`, `SupplierItemMatch`, `BulkResult`,
 `ProductOtv`, `PriceList`, `PriceListLine`, `PriceResolution`, `PriceSource`), the inputs
 (`ProductInput`, `UnitInput`, `GroupInput`, `AxisInput`, `AxisValueInput`,
-`ProductCodeSaveInput`, `ProductListInput`, `LinkBarcodeInput`, `SupplierItemInput`,
+`ProductCodeSaveInput`, `ProductCodeSeries`, `ProductListInput`, `LinkBarcodeInput`, `SupplierItemInput`,
 `PriceListInput`, `PriceListListInput`, `PriceListLineInput`, `PriceResolveInput`, …) and the
 events (`ProductEvent`, `Refuse`). `@handijitcom/domain-product/sqlite` adds `GroupNode` (data's
-`TreeNode<Group>`) and `PriceListsPart`.
+`TreeNode<Group>`), `PriceListsPart` and the record's `ProductRecord`, `ProductRecordOptions`,
+`ProductRecordExtra`, `ProductRecordChange`, `ProductRecordRow`, `ProductRecordQuery`,
+`ProductRecordSave`.
 
 ### SQLite (`@handijitcom/domain-product/sqlite`)
 
@@ -251,6 +255,7 @@ events (`ProductEvent`, `Refuse`). `@handijitcom/domain-product/sqlite` adds `Gr
 | `PRODUCT_TABLES`, `PRODUCT_SCHEMA_SQL`, `PRODUCT_SCHEMA_STEPS`, `PRODUCT_SCHEMA_VERSION`                     | The declarations and the migration (3 steps; `PRODUCT_SCHEMA_SQL` is step 1).                                                                                                    |
 | `systemUnitId(symbol)`, `seedAxisId(name)`, `seedAxisValueId(axis, value)`, `fixedId`, `SEED_IDS`, `SEED_AT` | The shipped rows' fixed ids (`uuidV7From(0, SHA-256("product.<entity>                                                                                                            | <key>"))`), the same in every file. |
 | `createProductService(context, { onEvent?, texts?, codeKinds?, serialFormats?, qualityClasses? })`           | The service face (below); `codeKinds`, `serialFormats` and `qualityClasses` are a sector package's additions to the three open lists (lower-case names, `[a-z][a-z0-9_]{0,39}`). |
+| `productRecord(context, service, options?)`                                                                  | The card as `@handijitcom/engine-kit`'s `RecordService`: `{ list, get, save, remove, undoInsert }` (see [The card as an engine's record](#the-card-as-an-engines-record)).       |
 | `productSearchText(row)`                                                                                     | What the store folds into a product's `search`.                                                                                                                                  |
 
 `ProductService`:
@@ -260,7 +265,7 @@ events (`ProductEvent`, `Refuse`). `@handijitcom/domain-product/sqlite` adds `Gr
 | `units`         | `list()` (shipped first, with usage), `save(input)` (a shipped unit's symbol and kind stay), `remove(id)` (only a user's unused unit)                                                                                                                                                                                                                                   |
 | `groups`        | `list()` (paths, Turkish order, product counts), `tree()` (data's `buildTree`, siblings by `name_sort`), `save(input)`, `move(id, parentId, version?)` (a cycle is `INVALID` on `parentId`), `remove(id)` (products and sub-groups move up; `product.group.removing` may refuse)                                                                                        |
 | `axes`          | `list()`, `save(input)` (the full value list; a used value stays; swaps go through a temporary key; relabels and reindexes), `saveValue(axisId, { id, version?, value, shortCode? })` (one value, the same checks, fields `value` and `shortCode`), `relabel(axisId)`                                                                                                   |
-| `products`      | `get(id)`, `list({ query, ids, status, groupId, kind, sort, direction, after, offset, limit })`, `save(card)`, `setStatus(ids, status)`, `remove(ids)`, `nextCode()`                                                                                                                                                                                                    |
+| `products`      | `get(id)`, `list({ query, ids, status, groupId, kind, sort, direction, after, offset, limit })`, `save(card)`, `setStatus(ids, status)`, `remove(ids)`, `nextCode({ prefix, width? }?)` (`sort`: `name`, `code`, `updated`, `price`; `kind` and `groupId` take one or a list)                                                                                           |
 | `variants`      | `get(id)` (with its product's line fields), `list(productId)`, `pick(query, limit)` (a line picker), `setPurchasePrice(id, price)` (a goods receipt's last price)                                                                                                                                                                                                       |
 | `barcodes`      | `lookup(code, purpose?)`, `link({ code, variantId, unitId })`, `unlink(code)`, `generateInternal()`                                                                                                                                                                                                                                                                     |
 | `codes`         | `list(productId)`, `save({ id, version?, productId, kind, code, note?, accountId? })`, `remove(id, version?)` (one code beside the card's whole write; the index follows), `find(code, { kind?, accountId? })`                                                                                                                                                          |
@@ -315,6 +320,87 @@ A barcode names its unit: none (or the base unit) for one piece, a product unit 
 purchase or a sale takes the product's default purchase or sale unit, a barcode never.
 `convert.toBase(quantity, productUnitId)` turns a carton count into base units, rounded half
 away from zero.
+
+A new code of a card is its last one. To change a barcode or a code and keep its place, name the
+one it `replaces`: `{ code: "999", variantKey, replaces: "111" }`.
+
+### The card as an engine's record
+
+`productRecord` is what an engine gives `@handijitcom/engine-kit`'s `serviceRecordOps` for its
+`catalog.product` and its services. The package knows no engine: the prefix, the kinds, the words
+and the engine's own fields are options. engine-kit is not a dependency; the shapes match its
+types.
+
+```ts
+import { PRODUCT_FIELDS, replaceFirstCode } from "@handijitcom/domain-product";
+import { productRecord } from "@handijitcom/domain-product/sqlite";
+import { defineRecord, serviceRecordOps } from "@handijitcom/engine-kit";
+
+const { code, name, unit, sale_price, vat_rate, barcode, on_hand } =
+  PRODUCT_FIELDS;
+const PRODUCT = defineRecord({
+  id: "product",
+  channel: "catalog.product",
+  fields: {
+    code,
+    name: { ...name, label: "Parça adı" }, // any word is the engine's
+    unit,
+    sale_price,
+    vat_rate,
+    barcode,
+    on_hand,
+    oem_code: { kind: "code", label: "OEM no" },
+  },
+  // …
+});
+
+const parts = productRecord(context, service, {
+  kinds: ["stock", "consumable"], // a service is not there for this record
+  codePrefix: "P-", // P-000124, after the highest P- number of the file
+  onHand: (productIds) => stockOf(productIds), // Map of id → Qty4
+  extra: {
+    read: (card) => ({
+      oem_code: card.codes.find((c) => c.kind === "oem")?.code ?? null,
+    }),
+    input: (draft, { value }) => ({
+      ...draft,
+      codes: replaceFirstCode(
+        draft.codes ?? [],
+        "oem",
+        String(value("oem_code") ?? "")
+      ),
+    }),
+    save: (productId, { values, card }) => {}, // a side table, an opening stock
+    undoInsert: (productId) => {}, // takes that back when the import is undone
+    filter: (filters) => null, // ids below the critical level, or null
+  },
+});
+const operations = serviceRecordOps(PRODUCT, parts, world);
+
+// Services: prices with VAT, the kind of work, the hours and the parts.
+const services = productRecord(context, service, {
+  kinds: ["service"],
+  codePrefix: ({ value }) => (value("is_package") === true ? "MP-" : "H-"),
+});
+```
+
+- **What a save leaves out stays.** Fields the definition does not have, and everything the record
+  does not show (expiry, taxes, weight, status, other variants, units, barcodes and codes), go
+  back as they are. The code is made once and never changes.
+- **One variant is shown:** the card's first, with its prices and its first base-unit barcode. A
+  row also has `variant_count`, `price_includes_vat` and `component_cards` (each part's `code`,
+  `name`, `unit`, `quantity`, `is_gone`).
+- **A card with several variants or barcodes** is written by the engine's own fields
+  (`extra.input` may put `variants`, `units` and `barcodes` on the draft; a new card's variant has
+  the key `default`) or by `products.save`. The record never drops them.
+- **Prices with VAT:** `priceIncludesVat` marks a new card, and a saved one when a price is given.
+  It is true by default for a record of services and labour only.
+- **Order:** `code`, `name` and `sale_price` (`PRODUCT_SORT_FIELDS`). Give the other text and
+  number columns `sortable: false`; asked for one of them, the list comes by name.
+- **Refusals** carry the record's field names (`vat_rate`, `barcode`). A removal under an older
+  version is `CONFLICT` (`versionConflict`); one a hook refuses is `CONFLICT` (`productInUse`)
+  with the hook's sentence. `undoInsert` runs `extra.undoInsert` first and undoes it when the card
+  stays.
 
 ### Custom fields
 
@@ -459,8 +545,8 @@ untouched. A file where a reference to the card has an `ON DELETE` action is ref
 
 | File                | Raw       | Gzip     | Brotli   | Gzip budget |
 | ------------------- | --------- | -------- | -------- | ----------- |
-| `build/index.mjs`   | 22.21 kB  | 7.37 kB  | 6.46 kB  | 7.50 kB     |
-| `build/sqlite.mjs`  | 144.45 kB | 32.52 kB | 27.34 kB | 33.00 kB    |
+| `build/index.mjs`   | 27.44 kB  | 8.94 kB  | 7.89 kB  | 9.50 kB     |
+| `build/sqlite.mjs`  | 164.70 kB | 37.87 kB | 31.34 kB | 39.50 kB    |
 | `build/testing.mjs` | 1.71 kB   | 0.78 kB  | 0.66 kB  | 1.00 kB     |
 
 | Entry       | ESM                 | CommonJS            | Types                                       |

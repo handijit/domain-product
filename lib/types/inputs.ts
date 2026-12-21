@@ -66,7 +66,7 @@ type AxisValueInput = {
   shortCode?: string;
 };
 /** One product code, saved on its own (`codes.save`); the card keeps its other codes. */
-type ProductCodeSaveInput = ProductCodeInput & {
+type ProductCodeSaveInput = Omit<ProductCodeInput, "replaces"> & {
   /** null for a new code. */
   id: ProductCodeId | null;
   /** The code's lock: given, a code changed since is refused. */
@@ -100,12 +100,20 @@ type BarcodeInput = {
   unitId?: UnitId | null;
   kind?: BarcodeKind;
   supplierId?: AccountId | null;
+  /**
+   * The card's barcode this one takes the place of: that row stays (its id and its place among the
+   * card's barcodes) and its code changes. Without it, a new code is a new, last barcode. A code
+   * the card does not have, or a new code it already has, is as left out.
+   */
+  replaces?: string;
 };
 type ProductCodeInput = {
   kind: ProductCodeKind;
   code: string;
   note?: string;
   accountId?: AccountId | null;
+  /** The card's code of the same kind this one takes the place of, as a barcode's `replaces`. */
+  replaces?: string;
 };
 /**
  * A whole product card. Units, variants, barcodes, codes and axes are the card's full lists: a
@@ -181,16 +189,23 @@ type ProductInput = {
     readonly custom_search: string;
   };
 };
-type ProductSort = "name" | "code" | "updated";
+/** `price` is a card's lowest sale price; a card without one comes before every price. */
+type ProductSort = "name" | "code" | "updated" | "price";
+/** A series of product codes: its prefix (`P-`) and the least number of digits (default 6). */
+type ProductCodeSeries = {
+  prefix: string;
+  width?: number;
+};
 type ProductListInput = {
   /** Words of a code, name, brand, stock code, variant label, barcode or product code. */
   query?: string;
   /** Only these products. */
   ids?: readonly ProductId[] | null;
   status?: Status | "all";
-  /** The group and every group under it. */
-  groupId?: GroupId | null;
-  kind?: ProductKind | null;
+  /** The group and every group under it; of a list, any of them (an empty list finds nothing). */
+  groupId?: GroupId | readonly GroupId[] | null;
+  /** A kind, or any of a list (an empty list finds nothing). */
+  kind?: ProductKind | readonly ProductKind[] | null;
   sort?: ProductSort;
   direction?: "asc" | "desc";
   /** The next page after this cursor (keyset); without it, the first page (or `offset`). */
@@ -289,6 +304,7 @@ export type {
   PriceResolveInput,
   ProductCodeInput,
   ProductCodeSaveInput,
+  ProductCodeSeries,
   ProductInput,
   ProductListInput,
   ProductSort,

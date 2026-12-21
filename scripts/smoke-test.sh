@@ -21,7 +21,7 @@ import { DatabaseSync } from "node:sqlite";
 
 import { createDataContext, migrateDataTables } from "@handijitcom/data/sqlite";
 import { internalEan13, isProductError, isValidEan13 } from "@handijitcom/domain-product";
-import { createProductService, migrateProductSchema, systemUnitId } from "@handijitcom/domain-product/sqlite";
+import { createProductService, migrateProductSchema, productRecord, systemUnitId } from "@handijitcom/domain-product/sqlite";
 import { createEventLog, productInput } from "@handijitcom/domain-product/testing";
 
 if (!isValidEan13(internalEan13("2900000", 1)))
@@ -31,7 +31,8 @@ const db = new DatabaseSync(":memory:");
 migrateDataTables(db);
 migrateProductSchema(db);
 const log = createEventLog();
-const urun = createProductService(createDataContext(db), { onEvent: log.onEvent });
+const context = createDataContext(db);
+const urun = createProductService(context, { onEvent: log.onEvent });
 const id = urun.products.save(productInput("U000001", { name: "Işıklı Kalem", barcode: "8690000000012" }));
 let refused;
 try {
@@ -51,6 +52,10 @@ if (
   urun.products.get(id)?.baseUnitId !== systemUnitId("adet")
 )
   throw new Error("ESM: the sqlite and testing entries are broken");
+const record = productRecord(context, urun, { codePrefix: "P-" });
+const made = record.save({ id: null, version: null, values: { name: "Filtre" } }, null);
+if (record.get(made)?.code !== "P-000001")
+  throw new Error("ESM: the product record is broken");
 db.close();
 console.log("@handijitcom/domain-product and its /sqlite, /testing entries: ESM OK");
 JS

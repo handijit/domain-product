@@ -24,6 +24,10 @@ import {
   UNIT_KINDS,
 } from "./constants/product.constants";
 import type { SeedAxis, SystemUnit } from "./constants/product.constants";
+import {
+  PRODUCT_FIELDS,
+  PRODUCT_SORT_FIELDS,
+} from "./constants/record-fields.constants";
 import { PRODUCT_TEXTS } from "./constants/texts.constants";
 import type {
   ProductTextOverrides,
@@ -41,6 +45,7 @@ import invalidFields from "./modules/invalid-fields";
 import isProductError from "./modules/is-product-error";
 import isValidEan13 from "./modules/is-valid-ean13";
 import mergeProductTexts from "./modules/merge-product-texts";
+import replaceFirstCode from "./modules/replace-first-code";
 import reviveProductError from "./modules/revive-product-error";
 import variantGrid from "./modules/variant-grid";
 import type { GridCell, VariantGrid } from "./modules/variant-grid";
@@ -76,6 +81,7 @@ import type {
   PriceResolveInput,
   ProductCodeInput,
   ProductCodeSaveInput,
+  ProductCodeSeries,
   ProductInput,
   ProductListInput,
   ProductSort,
@@ -145,7 +151,10 @@ export {
   PART_QUALITY_CLASSES,
   PRODUCT_CODE_KINDS,
   PRODUCT_CODE_SERIES,
+  PRODUCT_FIELDS,
   PRODUCT_KINDS,
+  PRODUCT_SORT_FIELDS,
+  replaceFirstCode,
   reviveProductError,
   SEED_AXES,
   SERIAL_FORMATS,
@@ -203,6 +212,7 @@ export type {
   ProductCodeRecord,
   ProductComponent,
   ProductCodeSaveInput,
+  ProductCodeSeries,
   ProductDetail,
   ProductId,
   ProductInput,

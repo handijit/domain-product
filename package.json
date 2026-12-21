@@ -1,6 +1,6 @@
 {
   "name": "@handijitcom/domain-product",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "description": "The product card of Han Dijit desktop programs on the data contract: units and conversions, a group tree, variant axes and the size-colour grid, barcodes and product codes, supplier items, taxes, price lists and line prices, Turkish search and sort keys; SQLite tables and migrations and a service face with in-transaction events.",
   "author": "Ahmet ilhan <ahmetilhan.dev@gmail.com>",
   "license": "MIT",
@@ -119,8 +119,9 @@
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.5",
     "@handijitcom/config": "^1.0.1",
-    "@handijitcom/data": "^2.0.0",
+    "@handijitcom/data": "^2.6.0",
     "@handijitcom/decimal": "^1.0.0",
+    "@handijitcom/engine-kit": "^2.1.0",
     "@handijitcom/tr": "^1.1.0",
     "@rollup/plugin-typescript": "^12.3.1",
     "@types/node": "^24.9.0",

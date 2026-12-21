@@ -6,6 +6,36 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.1.0] - 2026-12-22
+
+The product card as an engine's record, moved from the service engine so that every engine's
+`catalog.product` and services share it.
+
+### Added
+
+- `/sqlite` `productRecord(context, service, options)`: the card as `@handijitcom/engine-kit`'s
+  `RecordService` (`list`, `get`, `save`, `remove`, `undoInsert`): one variant's prices and
+  barcode, codes made after a prefix (`P-000124`), the service way (`kinds: ["service"]`: a price
+  with VAT, the kind of work, the hours, the parts), the `onHand` gate and the engine's own fields
+  (`extra`). engine-kit is not a dependency.
+- `PRODUCT_FIELDS`, `PRODUCT_SORT_FIELDS`: the record's fields for `defineRecord`.
+- `replaceFirstCode(codes, kind, code)`, and `replaces` on a barcode and a product code of a save:
+  a changed code keeps the place of the one it replaces.
+- `products.nextCode({ prefix, width? })`: the next code of a series by prefix, after the highest
+  number a card has or had. Without an argument it is the `U` series, as before.
+- `products.list`: `sort: "price"`; `kind` and `groupId` take a list too.
+- `PRODUCT_TEXTS.products.changed`.
+
+### Fixed
+
+- Barcodes added in one save keep the order they were given in (they came by their code).
+- In what moved from the engine: a save no longer resets what the form does not show (a passive
+  card came back active; its description, shelf life, issue rule and weight were emptied); a
+  removal the stock ledger refuses is answered as refused; a list follows its order and a filter
+  of several kinds; a changed first barcode or code stays first; a unit of the file's own is
+  accepted; a lower-case `p-000124` no longer blocks the next code; refusals name the record's
+  fields.
+
 ## [3.0.0] - 2026-12-19
 
 ### Removed

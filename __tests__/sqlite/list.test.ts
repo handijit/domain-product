@@ -138,8 +138,8 @@ describe("products.list", () => {
 
   it("refuses an unknown sort, status or kind and a limit or offset out of range", () => {
     const { service } = openService();
-    expect(() => service.products.list({ sort: "price" as never })).toThrow(
-      "products.list: unknown sort price"
+    expect(() => service.products.list({ sort: "stock" as never })).toThrow(
+      "products.list: unknown sort stock"
     );
     for (const limit of [0, 5001, 1.5])
       expect(() => service.products.list({ limit })).toThrow(

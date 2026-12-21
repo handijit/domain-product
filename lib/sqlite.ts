@@ -12,6 +12,16 @@ import {
 } from "./sqlite/fixed-ids";
 import type { VariantInfo } from "./sqlite/lookups";
 import type { PriceListsPart } from "./sqlite/price-lists";
+import { productRecord } from "./sqlite/product-record";
+import type {
+  ProductRecord,
+  ProductRecordChange,
+  ProductRecordExtra,
+  ProductRecordOptions,
+  ProductRecordQuery,
+  ProductRecordRow,
+  ProductRecordSave,
+} from "./sqlite/product-record";
 import {
   PRODUCT_MODULE,
   migrateProductSchema,
@@ -31,6 +41,7 @@ export {
   createProductService,
   fixedId,
   migrateProductSchema,
+  productRecord,
   productSearchText,
   SEED_AT,
   SEED_IDS,
@@ -46,6 +57,13 @@ export {
 export type {
   GroupNode,
   PriceListsPart,
+  ProductRecord,
+  ProductRecordChange,
+  ProductRecordExtra,
+  ProductRecordOptions,
+  ProductRecordQuery,
+  ProductRecordRow,
+  ProductRecordSave,
   ProductService,
   ProductServiceOptions,
   VariantInfo,

@@ -42,6 +42,8 @@ const PRODUCT_TEXTS = {
   products: {
     saveFailed: "Ürün kaydedilemedi.",
     notFound: "Ürün bulunamadı.",
+    changed:
+      "Kayıt siz açtıktan sonra değişmiş; yeniden açıp değişikliğinizi tekrar yapın.",
     codeRequired: "Ürün kodunu yazın.",
     nameRequired: "Ürünün adını yazın.",
     codeTaken: "Bu ürün kodu başka bir üründe kullanılıyor.",

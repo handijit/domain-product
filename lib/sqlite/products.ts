@@ -30,6 +30,7 @@ import type {
   IssueRule,
   PartQualityClass,
   ProductCodeKind,
+  ProductCodeSeries,
   ProductDetail,
   ProductId,
   ProductInput,
@@ -205,12 +206,14 @@ type Normal = {
     unitId: UnitId | null;
     kind: BarcodeKind;
     supplierId: AccountId | null;
+    replaces: string | null;
   }[];
   codes: {
     kind: ProductCodeKind;
     code: string;
     note: string;
     accountId: AccountId | null;
+    replaces: string | null;
   }[];
   custom: { custom_json: string; custom_search: string } | undefined;
 };
@@ -330,12 +333,14 @@ const normalize = (input: ProductInput, lists: Lists): Normal => {
       unitId: barcode.unitId ?? null,
       kind: oneOf(BARCODE_KINDS, barcode.kind, "manufacturer", "barcode kind"),
       supplierId: barcode.supplierId ?? null,
+      replaces: barcode.replaces ?? null,
     })),
     codes: (input.codes ?? []).map((code) => ({
       kind: oneOf(lists.codeKinds, code.kind, "oem", "code kind"),
       code: str(code.code, "code"),
       note: code.note === undefined ? "" : str(code.note, "note"),
       accountId: code.accountId ?? null,
+      replaces: code.replaces ?? null,
     })),
     custom: input.custom,
   };
@@ -418,22 +423,27 @@ const toVariant = (row: VariantRow): Variant => ({
   status: row.status,
 });
 
-/** Pairs `wanted` with the `have` rows of the same key, in order; the rest of each side apart. */
+/**
+ * Pairs `wanted` with the `have` rows of the same key, in order; the rest of each side apart. One
+ * whose own key no row has takes the row of the key it replaces (`replacedKey`).
+ */
 const pairByKey = <W, H>(
   wanted: readonly W[],
   have: readonly H[],
   keyOfWanted: (item: W) => string,
-  keyOfHave: (item: H) => string
+  keyOfHave: (item: H) => string,
+  replacedKey: (item: W) => string | null = () => null
 ): { pairs: [W, H | undefined][]; left: H[] } => {
   const pool = new Map<string, H[]>();
   for (const item of have) {
     const key = keyOfHave(item);
     pool.set(key, [...(pool.get(key) ?? []), item]);
   }
-  const pairs: [W, H | undefined][] = wanted.map((item) => [
-    item,
-    pool.get(keyOfWanted(item))?.shift(),
-  ]);
+  const own = wanted.map((item) => pool.get(keyOfWanted(item))?.shift());
+  const pairs = wanted.map((item, index): [W, H | undefined] => {
+    const replaced = own[index] === undefined ? replacedKey(item) : null;
+    return [item, replaced === null ? own[index] : pool.get(replaced)?.shift()];
+  });
   return { pairs, left: [...pool.values()].flat() };
 };
 
@@ -461,8 +471,11 @@ type ProductsPart = {
   readonly save: (input: ProductInput) => ProductId;
   readonly setStatus: (ids: readonly ProductId[], status: Status) => BulkResult;
   readonly remove: (ids: readonly ProductId[]) => BulkResult;
-  /** The next free code of the series (`U000001`). */
-  readonly nextCode: () => string;
+  /**
+   * The next free code of the file's own series (`U000001`), or of a given one: `P-000124` after
+   * the highest `P-` number a card of the file has or had.
+   */
+  readonly nextCode: (series?: ProductCodeSeries) => string;
   /** The live variant rows of a card, in its order (for the other parts). */
   readonly variantRows: (productId: string) => VariantRow[];
 };
@@ -529,7 +542,7 @@ const createProducts = (
          JOIN product_variant v ON v.id = b.variant_id
          LEFT JOIN product_product_unit pu ON pu.id = b.product_unit_id
          WHERE v.product_id = ? AND b.deleted_at IS NULL AND v.deleted_at IS NULL
-         ORDER BY b.created_at, b.code_key`,
+         ORDER BY b.created_at, b.id`,
         productId
       )
       .map((barcode) => ({
@@ -612,6 +625,9 @@ const createProducts = (
     name: "p.name_sort",
     code: "p.code_key",
     updated: "p.updated_at",
+    // Never null: a cursor compares it.
+    price:
+      "COALESCE((SELECT MIN(v.sale_price) FROM product_variant v WHERE v.product_id = p.id AND v.deleted_at IS NULL), -1)",
   } as const;
 
   const list = (input: ProductListInput = {}): ProductPage => {
@@ -644,14 +660,21 @@ const createProducts = (
       params.push(oneOf(STATUSES, status, "active", "status"));
     }
     if (input.kind !== undefined && input.kind !== null) {
-      where.push("p.kind = ?");
-      params.push(oneOf(PRODUCT_KINDS, input.kind, "stock", "kind"));
+      const kinds = (
+        typeof input.kind === "string" ? [input.kind] : input.kind
+      ).map((kind) => oneOf(PRODUCT_KINDS, kind, "stock", "kind"));
+      where.push("p.kind IN (SELECT value FROM json_each(?))");
+      params.push(JSON.stringify(kinds));
     }
     if (input.groupId !== undefined && input.groupId !== null) {
       where.push(
-        `p.group_id IN (WITH RECURSIVE g(id) AS (SELECT ? UNION SELECT c.id FROM product_group c JOIN g ON c.parent_id = g.id WHERE c.deleted_at IS NULL) SELECT id FROM g)`
+        `p.group_id IN (WITH RECURSIVE g(id) AS (SELECT value FROM json_each(?) UNION SELECT c.id FROM product_group c JOIN g ON c.parent_id = g.id WHERE c.deleted_at IS NULL) SELECT id FROM g)`
       );
-      params.push(input.groupId);
+      params.push(
+        JSON.stringify(
+          typeof input.groupId === "string" ? [input.groupId] : input.groupId
+        )
+      );
     }
     const filter = where.join(" AND ");
     const { n: total } = x.get<{ n: number }>(
@@ -662,10 +685,14 @@ const createProducts = (
     const pageParams: SqlValue[] = [];
     if (input.after !== undefined && input.after !== null) {
       page.push(`(${column}, p.id) ${descending ? "<" : ">"} (?, ?)`);
-      pageParams.push(input.after.key, input.after.id);
+      // A price is a number: compared as text it would come after every one.
+      pageParams.push(
+        sort === "price" ? Number(input.after.key) : input.after.key,
+        input.after.id
+      );
     }
     const direction = descending ? "DESC" : "ASC";
-    const found = x.all<{ id: string; sort_value: string }>(
+    const found = x.all<{ id: string; sort_value: string | number }>(
       `SELECT p.id, ${column} AS sort_value FROM product_product p
        WHERE ${[filter, ...page].join(" AND ")}
        ORDER BY ${column} ${direction}, p.id ${direction} LIMIT ? OFFSET ?`,
@@ -701,7 +728,7 @@ const createProducts = (
               (SELECT COUNT(*) FROM product_variant v WHERE v.product_id = p.id AND v.deleted_at IS NULL) AS variant_count,
               (SELECT b.code FROM product_barcode b JOIN product_variant v ON v.id = b.variant_id
                 WHERE v.product_id = p.id AND b.deleted_at IS NULL AND v.deleted_at IS NULL
-                ORDER BY b.product_unit_id IS NOT NULL, b.created_at, b.code_key LIMIT 1) AS barcode,
+                ORDER BY b.product_unit_id IS NOT NULL, b.created_at, b.id LIMIT 1) AS barcode,
               (SELECT MIN(v.sale_price) FROM product_variant v WHERE v.product_id = p.id AND v.deleted_at IS NULL) AS sale_price
        FROM product_product p
        JOIN product_unit u ON u.id = p.base_unit_id
@@ -1257,7 +1284,8 @@ const createProducts = (
       card.barcodes,
       barcodeRows,
       (barcode) => uniqueKey(barcode.code),
-      (row) => row.code_key as string
+      (row) => row.code_key as string,
+      ({ replaces }) => (replaces === null ? null : uniqueKey(replaces))
     );
     for (const row of barcodePairs.left)
       stores.barcode.remove(row.id as string, row.version as number);
@@ -1306,7 +1334,9 @@ const createProducts = (
       card.codes,
       codeRows,
       (code) => `${code.kind}|${uniqueKey(code.code)}`,
-      (row) => `${row.kind as string}|${row.code_key as string}`
+      (row) => `${row.kind as string}|${row.code_key as string}`,
+      ({ kind, replaces }) =>
+        replaces === null ? null : `${kind}|${uniqueKey(replaces)}`
     );
     for (const row of codePairs.left)
       stores.productCode.remove(row.id as string, row.version as number);
@@ -1494,8 +1524,36 @@ const createProducts = (
       return { done, skipped };
     });
 
+  /**
+   * The next code of a prefix: one after the highest number any card has or had under it (a
+   * removed card's code is not given again), past a stock code another card's variant took.
+   */
+  const nextCodeOf = ({ prefix, width = 6 }: ProductCodeSeries): string => {
+    const key = typeof prefix === "string" ? uniqueKey(prefix) : "";
+    if (key === "")
+      throw new TypeError("products.nextCode: prefix must be a non-empty text");
+    if (!Number.isSafeInteger(width) || width < 1 || width > 15)
+      throw new TypeError("products.nextCode: width is 1 to 15");
+    const { last } = x.get<{ last: number }>(
+      `SELECT COALESCE(MAX(CAST(SUBSTR(code_key, ?1) AS INTEGER)), 0) AS last FROM product_product
+       WHERE SUBSTR(code_key, 1, ?1 - 1) = ?2 AND LENGTH(code_key) BETWEEN ?1 AND ?1 + 14
+         AND SUBSTR(code_key, ?1) NOT GLOB '*[^0-9]*'`,
+      key.length + 1,
+      key
+    ) as { last: number };
+    for (let number = last + 1; ; number += 1) {
+      const code = `${prefix.trim()}${String(number).padStart(width, "0")}`;
+      const taken = x.get(
+        "SELECT 1 AS taken FROM product_variant WHERE sku_key = ? AND deleted_at IS NULL",
+        uniqueKey(code)
+      );
+      if (taken === undefined) return code;
+    }
+  };
+
   /** The next free product code (`U000001`): codes typed by hand may already hold a number. */
-  const nextCode = (): string => {
+  const nextCode = (series?: ProductCodeSeries): string => {
+    if (series !== undefined) return nextCodeOf(series);
     const format = {
       prefix: PRODUCT_CODE_SERIES.prefix,
       width: PRODUCT_CODE_SERIES.width,
