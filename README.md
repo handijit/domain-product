@@ -72,7 +72,7 @@ movement or reservation: those are `@handijitcom/domain-stock`'s (catalog Ç9).
 
 | Entry                                 | Runs in                                 | Needs                                                                                             |
 | ------------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `@handijitcom/domain-product`         | anywhere (main, data process, renderer) | `@handijitcom/data` ^2.0.0, `@handijitcom/decimal` ^1.0.0, `@handijitcom/tr` ^1.1.0               |
+| `@handijitcom/domain-product`         | anywhere (main, data process, renderer) | `@handijitcom/data` ^2.15.0, `@handijitcom/decimal` ^1.0.0, `@handijitcom/tr` ^1.1.0              |
 | `@handijitcom/domain-product/sqlite`  | the process that owns the database      | the above; a data context (`createDataContext`) over the program's connection (node:sqlite, FTS5) |
 | `@handijitcom/domain-product/testing` | a test runner                           | the above                                                                                         |
 
@@ -534,7 +534,7 @@ functions and 60,000 service calls on SQLite (names mapped); every difference is
 
 | Before (0.2.0)                                                                  | Now (1.0.0)                                                                                   |
 | ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `@handijit/data` ^0.9, `@handijit/decimal` ^0.1, `@handijit/tr` ^1.3            | `@handijitcom/data` ^2.0.0, `@handijitcom/decimal` ^1.0.0, `@handijitcom/tr` ^1.1.0           |
+| `@handijit/data` ^0.9, `@handijit/decimal` ^0.1, `@handijit/tr` ^1.3            | `@handijitcom/data` ^2.15.0, `@handijitcom/decimal` ^1.0.0, `@handijitcom/tr` ^1.1.0          |
 | `UrunError`, `isUrunError`, `reviveUrunError`, `UrunErrorCode`                  | `ProductError`, `isProductError`, `reviveProductError`, `ProductErrorCode`                    |
 | `URUN_TEXTS`, `mergeUrunTexts`, `UrunTexts`, `UrunTextOverrides`                | `PRODUCT_TEXTS`, `mergeProductTexts`, `ProductTexts`, `ProductTextOverrides`                  |
 | `UrunEvent`, `UrunEventType`                                                    | `ProductEvent`, `ProductEventType`                                                            |

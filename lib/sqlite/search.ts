@@ -36,37 +36,7 @@ const EXACT_SQL = `SELECT v.product_id AS id FROM product_barcode b JOIN product
   UNION ALL SELECT id FROM product_product WHERE code_key = ?1`;
 
 const createProductSearch = (x: Internals): ProductSearch => {
-  const { db } = x;
-
-  /**
-   * `@handijitcom/data`'s search index writes through this. An FTS5 table with
-   * `contentless_delete` can leave the connection's last insert rowid at one of its own record
-   * ids, past 2^53: node:sqlite then refuses to report it ("Value is too large to be represented
-   * as a JavaScript number") for this statement and for the next write that inserts nothing. The
-   * statement reads it as a bigint, and a one-row temporary table puts the connection's last
-   * rowid back to a small number.
-   */
-  const run = (sql: string, ...params: SqlValue[]) => {
-    const statement = db.prepare(sql) as ReturnType<typeof db.prepare> & {
-      setReadBigInts?: (enabled: boolean) => void;
-    };
-    statement.setReadBigInts?.(true);
-    const { changes } = statement.run(...params);
-    // Made on every write: a write rolled back takes the temporary table with it.
-    db.exec("CREATE TEMP TABLE IF NOT EXISTS product_rowid_reset (x INTEGER)");
-    db.prepare(
-      "INSERT OR REPLACE INTO product_rowid_reset (rowid, x) VALUES (1, 0)"
-    ).run();
-    return { changes: Number(changes), lastId: 0 };
-  };
-  const fts = createSearchIndex(
-    {
-      all: <T>(sql: string, ...params: SqlValue[]): T[] =>
-        x.all<T>(sql, ...params),
-      run,
-    } as Parameters<typeof createSearchIndex>[0],
-    FTS
-  );
+  const fts = createSearchIndex(x, FTS);
 
   const rowidOf = (productId: string): number | undefined =>
     x.get<{ rowid: number }>(
