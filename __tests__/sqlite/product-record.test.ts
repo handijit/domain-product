@@ -343,6 +343,22 @@ describe("the record's codes", () => {
     );
   });
 
+  it("finds the highest number among codes of any length, through the index", () => {
+    const { db, save, service } = openRecord(PRODUCT);
+    for (const code of ["K-9", "K-0000012", "K-11X", "K-", "KA-900"])
+      save({ name: code, code });
+    expect(service.products.nextCode({ prefix: "K-" })).toBe("K-000013");
+    // A removed card's code is not given again: the index holds it too.
+    const plan = db
+      .prepare(
+        `EXPLAIN QUERY PLAN SELECT 1 FROM product_product WHERE LENGTH(code_key) = 9
+         AND code_key >= 'k-0' AND code_key < 'k-:' ORDER BY code_key DESC LIMIT 1`
+      )
+      .all() as { detail: string }[];
+    expect(plan).toHaveLength(1);
+    expect(plan[0]?.detail).toContain("product_product_code_length_idx");
+  });
+
   it("keeps the U series without a prefix; a series is checked", () => {
     const { save, service } = openRecord(PRODUCT);
     expect(save({ name: "Bir" }).code).toBe("U000001");

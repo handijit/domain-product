@@ -1811,13 +1811,22 @@ const createProducts = (
       throw new TypeError("products.nextCode: prefix must be a non-empty text");
     if (!Number.isSafeInteger(width) || width < 1 || width > 15)
       throw new TypeError("products.nextCode: width is 1 to 15");
-    const { last } = x.get<{ last: number }>(
-      `SELECT COALESCE(MAX(CAST(SUBSTR(code_key, ?1) AS INTEGER)), 0) AS last FROM product_product
-       WHERE SUBSTR(code_key, 1, ?1 - 1) = ?2 AND LENGTH(code_key) BETWEEN ?1 AND ?1 + 14
-         AND SUBSTR(code_key, ?1) NOT GLOB '*[^0-9]*'`,
-      key.length + 1,
-      key
-    ) as { last: number };
+    // Among codes of one length the last by text is the highest number, so a step on
+    // `product_product_code_length_idx` finds it for each length, however many cards there are.
+    let last = 0;
+    for (let digits = 1; digits <= 15; digits += 1) {
+      const highest = x.get<{ number: number }>(
+        `SELECT CAST(SUBSTR(code_key, ?2) AS INTEGER) AS number FROM product_product
+         WHERE LENGTH(code_key) = ?1 AND code_key >= ?3 AND code_key < ?4
+           AND SUBSTR(code_key, ?2) NOT GLOB '*[^0-9]*'
+         ORDER BY code_key DESC LIMIT 1`,
+        key.length + digits,
+        key.length + 1,
+        `${key}0`,
+        `${key}:`
+      );
+      last = Math.max(last, highest?.number ?? 0);
+    }
     for (let number = last + 1; ; number += 1) {
       const code = `${prefix.trim()}${String(number).padStart(width, "0")}`;
       const taken = x.get(

@@ -438,12 +438,18 @@ CREATE TABLE product_barcode_rule (
 CREATE UNIQUE INDEX product_barcode_rule_prefix_idx ON product_barcode_rule (prefix) WHERE deleted_at IS NULL;
 `;
 
+/** Removed cards are in it too: their codes are not given again. */
+const PRODUCT_STEP_6_SQL = `
+CREATE INDEX product_product_code_length_idx ON product_product (LENGTH(code_key), code_key);
+`;
+
 /**
  * Every step, in order: step `n` takes the tables from version `n - 1` to `n`. Step 1 is the
  * tables and the shipped rows of 1.0.0 (no file was made before it); step 2 renames the custom
  * field columns; step 3 rebuilds the card's table for `labor`, `support_days` and `quality_class`;
  * step 4 adds `work_type`, `work_hours` and the card's parts (`product_component`); step 5 adds
- * `scale_plu`, the flags (`product_flag`) and the scale label rules (`product_barcode_rule`).
+ * `scale_plu`, the flags (`product_flag`) and the scale label rules (`product_barcode_rule`);
+ * step 6 the index the next code of a prefix is read from.
  */
 const PRODUCT_SCHEMA_STEPS: readonly ModuleStep[] = [
   (db: SqlConnection): void => {
@@ -459,6 +465,9 @@ const PRODUCT_SCHEMA_STEPS: readonly ModuleStep[] = [
   },
   (db: SqlConnection): void => {
     db.exec(PRODUCT_STEP_5_SQL);
+  },
+  (db: SqlConnection): void => {
+    db.exec(PRODUCT_STEP_6_SQL);
   },
 ];
 

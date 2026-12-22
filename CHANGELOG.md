@@ -6,6 +6,13 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.4.1] - 2026-12-22
+
+### Fixed
+
+- `products.nextCode({ prefix })` read every card's code: 18 ms a new card in a file of 50,000, so an import
+  slowed with its own length. Schema version 6: it steps through an index, however many cards there are.
+
 ## [3.4.0] - 2026-12-22
 
 A removed card and a removed price list can be brought back.

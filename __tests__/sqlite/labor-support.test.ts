@@ -274,8 +274,8 @@ describe("schema step 3 (2.2.0)", { timeout: 30_000 }, () => {
       })
     ).toEqual({ from: 2, to: 3 });
     expect(snapshot(db)).toEqual(before);
-    expect(migrateProductSchema(db)).toEqual({ from: 3, to: 5 });
-    expect(productSchemaVersion(db)).toBe(5);
+    expect(migrateProductSchema(db)).toEqual({ from: 3, to: 6 });
+    expect(productSchemaVersion(db)).toBe(6);
     expect(db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
     expect(db.prepare("PRAGMA defer_foreign_keys").get()).toEqual({
       defer_foreign_keys: 0,
@@ -306,6 +306,7 @@ describe("schema step 3 (2.2.0)", { timeout: 30_000 }, () => {
     ).toEqual([
       "product_product_base_unit_idx",
       "product_product_code_idx",
+      "product_product_code_length_idx",
       "product_product_group_idx",
       "product_product_name_sort_idx",
       "product_product_updated_idx",
@@ -376,7 +377,7 @@ describe("schema step 3 (2.2.0)", { timeout: 30_000 }, () => {
     const db = openFile21();
     db.exec("BEGIN");
     db.exec("PRAGMA defer_foreign_keys = ON");
-    expect(migrateProductSchema(db)).toEqual({ from: 2, to: 5 });
+    expect(migrateProductSchema(db)).toEqual({ from: 2, to: 6 });
     expect(db.prepare("PRAGMA defer_foreign_keys").get()).toEqual({
       defer_foreign_keys: 1,
     });

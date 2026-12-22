@@ -428,7 +428,7 @@ describe("schema step 5", () => {
     db.prepare(
       "INSERT INTO product_variant (id, version, created_at, updated_at, product_id, sku, sku_key) VALUES (?, 2, ?, ?, ?, 'A', 'a')"
     ).run("0193a3c4-7e21-7a3b-9c4d-0000000000c1", at, at, product);
-    expect(migrateProductSchema(db)).toEqual({ from: 4, to: 5 });
+    expect(migrateProductSchema(db)).toEqual({ from: 4, to: 6 });
     const service = createProductService(createDataContext(db));
     const card = service.products.get(product as never)!;
     expect(card).toMatchObject({
