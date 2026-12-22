@@ -17,6 +17,8 @@ import type { PriceListsPart } from "./price-lists";
 import { createProducts } from "./products";
 import type { ProductsPart } from "./products";
 import { createProductSearch } from "./search";
+import { createSubjectMover } from "./subject-move";
+import type { SubjectMover } from "./subject-move";
 
 /** The product card's service face (`createProductService`). */
 type ProductService = {
@@ -83,7 +85,7 @@ type ProductService = {
 const createProductService = (
   context: DataContext,
   options: ProductServiceOptions = {}
-): ProductService => {
+): ProductService & SubjectMover => {
   const x = makeInternals(context, options);
   const search = createProductSearch(x);
   const units = createUnits(x);
@@ -95,6 +97,7 @@ const createProductService = (
   const codes = createCodes(x, search);
   const priceLists = createPriceLists(x);
   return Object.freeze({
+    ...createSubjectMover(x),
     units: Object.freeze({
       list: units.list,
       save: units.save,

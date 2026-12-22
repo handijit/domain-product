@@ -6,6 +6,15 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.3.0] - 2026-12-22
+
+### Added
+
+- `moveSubject(type, fromId, toId, reason?)`: when two cards become one, moves the suppliers of
+  barcodes, product codes and learned supplier items inside the merge's transaction
+  (`SubjectMover`, `SubjectMove`). A supplier item both accounts knew under one code stays as the
+  kept account had it; the other is soft-deleted (`merged` counts them).
+
 ## [3.2.0] - 2026-12-22
 
 A till's scale labels and the marks a program puts on cards.

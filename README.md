@@ -63,6 +63,7 @@ movement or reservation: those are `@handijitcom/domain-stock`'s (catalog Ç9).
 - [Bundle size](#bundle-size)
 - [TypeScript](#typescript)
 - [FAQ and troubleshooting](#faq-and-troubleshooting)
+- [Merged cards](#merged-cards)
 - [Contributing](#contributing)
 - [Releasing](#releasing)
 - [License](#license)
@@ -609,6 +610,27 @@ program holds one `ProductError` class whichever entry threw.
   again and repeat the change.
 - **A product a sync brought is not found by words.** The index is this installation's: the next
   write of the card indexes it, or `search.rebuild()` indexes every card.
+
+## Merged cards
+
+When two cards become one, `moveSubject(type, fromId, toId, reason?)` moves the suppliers of
+barcodes, product codes and learned supplier items. Call it from domain-party's hooks, inside the
+merge's transaction; a merge refused later takes everything back.
+
+```ts
+const party = createPartyStore(data, {
+  onContactMerge: (from, to) => {
+    service.moveSubject("party.contact", from, to);
+  },
+  onAccountMerge: (from, to) => {
+    service.moveSubject("party.account", from, to);
+  },
+});
+```
+
+It answers `{ moved, merged }`; each moved row is journaled and keeps its version. A supplier item
+both accounts knew under one code stays as the kept account had it; the other is soft-deleted
+(`merged` counts them).
 
 ## Contributing
 

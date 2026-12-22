@@ -14,7 +14,7 @@ import type {
   VariantId,
 } from "../lib/index";
 import { createProductService } from "../lib/sqlite";
-import type { ProductService } from "../lib/sqlite";
+import type { ProductService, SubjectMover } from "../lib/sqlite";
 import { createEventLog, productInput } from "../lib/testing";
 import { openService } from "./support/db";
 
@@ -58,7 +58,9 @@ describe("type surface", () => {
   });
 
   test("should type the service and refuse a wrong call", () => {
-    expectTypeOf(createProductService).returns.toEqualTypeOf<ProductService>();
+    expectTypeOf(createProductService).returns.toEqualTypeOf<
+      ProductService & SubjectMover
+    >();
     expectTypeOf(variantKey).returns.toEqualTypeOf<string>();
     const { service } = openService();
     const card = { ...productInput("X"), variants: undefined };

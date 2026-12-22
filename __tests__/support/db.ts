@@ -9,7 +9,11 @@ import {
   migrateProductSchema,
   systemUnitId,
 } from "../../lib/sqlite";
-import type { ProductService, ProductServiceOptions } from "../../lib/sqlite";
+import type {
+  ProductService,
+  ProductServiceOptions,
+  SubjectMover,
+} from "../../lib/sqlite";
 import { createEventLog } from "../../lib/testing";
 import type { EventLog } from "../../lib/testing";
 
@@ -36,7 +40,7 @@ const openDb = (path = ":memory:"): DatabaseSync => {
 type TestService = {
   db: DatabaseSync;
   data: DataContext;
-  service: ProductService;
+  service: ProductService & SubjectMover;
   log: EventLog;
   /** Moves the clock. */
   advance: (milliseconds: number) => void;
