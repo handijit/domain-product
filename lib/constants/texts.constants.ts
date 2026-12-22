@@ -61,6 +61,10 @@ const PRODUCT_TEXTS = {
       "{sku} seçeneği bu ürünün değil; kartı yenileyip yeniden açın.",
     skuRequired: "Seçeneğin stok kodunu yazın.",
     skuTwice: "{sku} stok kodu iki kez yazılmış.",
+    scalePluInvalid:
+      "Terazi kodu (PLU) 1 ile 9.999.999.999 arasında tam sayı olmalı.",
+    scalePluTwice: "{plu} terazi kodu iki kez yazılmış.",
+    scalePluTaken: '{plu} terazi kodu "{name}" ürününde kayıtlı.',
     skuTaken: "{sku} stok kodu başka bir üründe kullanılıyor.",
     priceNegative: "Fiyat eksi olamaz.",
     baseUnitRepeated: "Ana birim ek birimlerde tekrar yazılamaz.",
@@ -131,6 +135,17 @@ const PRODUCT_TEXTS = {
     linkWhatCode: "kodu",
     linkUnit: "Bu birim üründe tanımlı değil.",
     variantNotFound: "Ürün bulunamadı.",
+  },
+  barcodeRules: {
+    saveFailed: "Tartı etiketi kuralı kaydedilemedi.",
+    nameRequired: "Kuralın adını yazın.",
+    prefixInvalid: "Önek 2 ile başlayan en çok 10 rakam olmalı (27 gibi).",
+    prefixTaken: "Bu önekle bir kural var. O kuralı düzeltin.",
+    digitsInvalid:
+      "Önek, terazi kodu ve değer hanelerinin toplamı 12 olmalı; 13. hane kontrol hanesidir.",
+    decimalsInvalid: "Ondalık hane sayısı değer hanesinden çok olamaz.",
+    notFound:
+      "Kural bulunamadı; silinmiş olabilir. Listeyi yenileyip yeniden seçin.",
   },
   codes: {
     required: "Kodu yazın.",

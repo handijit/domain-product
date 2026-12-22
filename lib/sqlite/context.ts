@@ -50,6 +50,12 @@ type ProductServiceOptions = {
    * part), by name. The column has no CHECK, so a new class needs no migration.
    */
   qualityClasses?: readonly string[];
+  /**
+   * The names the program marks cards with (`alcohol`, `tobacco`, `cold_chain`), none by default:
+   * a card is saved with, and listed by, only these. The column has no CHECK, so a new one needs
+   * no migration.
+   */
+  flags?: readonly string[];
 };
 
 /** A name a sector package gives a kind or a format. */
@@ -90,6 +96,8 @@ type Internals = {
   readonly serialFormats: readonly string[];
   /** `PART_QUALITY_CLASSES` with the sector package's additions. */
   readonly qualityClasses: readonly string[];
+  /** The program's flags. */
+  readonly flags: readonly string[];
   readonly sequences: Sequences;
   readonly stores: {
     readonly unit: Store;
@@ -103,6 +111,8 @@ type Internals = {
     readonly barcode: Store;
     readonly productCode: Store;
     readonly component: Store;
+    readonly flag: Store;
+    readonly barcodeRule: Store;
     readonly supplierItem: Store;
     readonly unitAlias: Store;
     readonly priceList: Store;
@@ -171,6 +181,7 @@ const makeInternals = (
       options.qualityClasses,
       "qualityClasses"
     ),
+    flags: extendList([], options.flags, "flags"),
     sequences: createSequences(data),
     stores: {
       unit: store("unit"),
@@ -184,6 +195,8 @@ const makeInternals = (
       barcode: store("barcode"),
       productCode: store("productCode"),
       component: store("component"),
+      flag: store("flag"),
+      barcodeRule: store("barcodeRule"),
       supplierItem: store("supplierItem"),
       unitAlias: store("unitAlias"),
       priceList: store("priceList"),

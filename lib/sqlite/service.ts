@@ -4,6 +4,8 @@ import type { ProductId } from "@handijitcom/domain-product";
 
 import { createAxes, createGroups, createUnits } from "./catalog";
 import type { AxesPart, GroupsPart, UnitsPart } from "./catalog";
+import { createBarcodeRules } from "./barcode-rules";
+import type { BarcodeRulesPart } from "./barcode-rules";
 import { createCodes } from "./codes";
 import type { CodesPart } from "./codes";
 import { makeInternals } from "./context";
@@ -35,6 +37,10 @@ type ProductService = {
   readonly barcodes: {
     /** A scanned or typed code: a barcode, then a stock code, then a product code. */
     readonly lookup: LookupsPart["lookup"];
+    /** A scan: what `lookup` finds, else a scale label by its rule and PLU. */
+    readonly resolve: BarcodeRulesPart["resolve"];
+    /** The rules the shop's scale labels are read with. */
+    readonly rules: Omit<BarcodeRulesPart, "resolve">;
     /** Links an unknown code to a variant, in a unit of its product. */
     readonly link: LookupsPart["link"];
     readonly unlink: LookupsPart["unlink"];
@@ -85,6 +91,7 @@ const createProductService = (
   const axes = createAxes(x, search);
   const products = createProducts(x, search, axes.list);
   const lookups = createLookups(x, search, products);
+  const rules = createBarcodeRules(x, lookups);
   const codes = createCodes(x, search);
   const priceLists = createPriceLists(x);
   return Object.freeze({
@@ -109,6 +116,7 @@ const createProductService = (
     products: Object.freeze({
       get: products.get,
       list: products.list,
+      flags: products.flags,
       save: products.save,
       setStatus: products.setStatus,
       remove: products.remove,
@@ -122,6 +130,12 @@ const createProductService = (
     }),
     barcodes: Object.freeze({
       lookup: lookups.lookup,
+      resolve: rules.resolve,
+      rules: Object.freeze({
+        list: rules.list,
+        save: rules.save,
+        remove: rules.remove,
+      }),
       link: lookups.link,
       unlink: lookups.unlink,
       generateInternal: lookups.generateInternal,

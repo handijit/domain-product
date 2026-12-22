@@ -11,6 +11,7 @@ import {
   fillText,
   ISSUE_RULES,
   MAX_AXES,
+  MAX_SCALE_PLU,
   MAX_VARIANTS,
   PRODUCT_CODE_SERIES,
   PRODUCT_KINDS,
@@ -181,6 +182,7 @@ type Normal = {
   workType: string | null | false | undefined;
   workHours: number | null | false | undefined;
   components: { productId: string; quantity: number }[] | undefined;
+  flags: string[] | undefined;
   description: string;
   status: Status;
   axisIds: AxisId[];
@@ -198,6 +200,7 @@ type Normal = {
     axisValues: Record<string, string>;
     purchasePrice: number | null | false;
     salePrice: number | null | false;
+    scalePlu: number | null | false | undefined;
     status: Status;
   }[];
   barcodes: {
@@ -223,6 +226,7 @@ type Lists = {
   readonly codeKinds: readonly string[];
   readonly serialFormats: readonly string[];
   readonly qualityClasses: readonly string[];
+  readonly flags: readonly string[];
 };
 
 /** A kind of work: trimmed, blank as none, longer than 64 characters refused (false). */
@@ -305,6 +309,14 @@ const normalize = (input: ProductInput, lists: Lists): Normal => {
             productId: String(component.productId),
             quantity: component.quantity,
           })),
+    flags:
+      input.flags === undefined
+        ? undefined
+        : [
+            ...new Set(
+              input.flags.map((name) => oneOf(lists.flags, name, "", "flag"))
+            ),
+          ],
     description:
       input.description === undefined
         ? ""
@@ -325,6 +337,14 @@ const normalize = (input: ProductInput, lists: Lists): Normal => {
       axisValues: { ...(variant.axisValues ?? {}) },
       purchasePrice: wholeOrNull(variant.purchasePrice),
       salePrice: wholeOrNull(variant.salePrice),
+      scalePlu:
+        variant.scalePlu === undefined || variant.scalePlu === null
+          ? variant.scalePlu
+          : Number.isSafeInteger(variant.scalePlu) &&
+              variant.scalePlu >= 1 &&
+              variant.scalePlu <= MAX_SCALE_PLU
+            ? variant.scalePlu
+            : false,
       status: oneOf(STATUSES, variant.status, "active", "variant status"),
     })),
     barcodes: (input.barcodes ?? []).map((barcode) => ({
@@ -393,6 +413,7 @@ type VariantRow = {
   axis_values: string;
   purchase_price: number | null;
   sale_price: number | null;
+  scale_plu: number | null;
   status: Status;
 };
 
@@ -420,6 +441,7 @@ const toVariant = (row: VariantRow): Variant => ({
   label: row.label,
   purchasePrice: row.purchase_price as Price4 | null,
   salePrice: row.sale_price as Price4 | null,
+  scalePlu: row.scale_plu,
   status: row.status,
 });
 
@@ -469,6 +491,8 @@ type ProductsPart = {
   readonly list: (input?: ProductListInput) => ProductPage;
   /** Adds or changes a whole card; every refusal of it at once (`INVALID`). */
   readonly save: (input: ProductInput) => ProductId;
+  /** The names a card is marked with, in name order (a till reads them for each line). */
+  readonly flags: (productId: ProductId) => string[];
   readonly setStatus: (ids: readonly ProductId[], status: Status) => BulkResult;
   readonly remove: (ids: readonly ProductId[]) => BulkResult;
   /**
@@ -493,10 +517,18 @@ const createProducts = (
 
   const variantRows = (productId: string): VariantRow[] =>
     x.all<VariantRow>(
-      `SELECT id, version, product_id, sku, sku_key, label, axis_values, purchase_price, sale_price, status
+      `SELECT id, version, product_id, sku, sku_key, label, axis_values, purchase_price, sale_price, scale_plu, status
        FROM product_variant WHERE product_id = ? AND deleted_at IS NULL ORDER BY sort, created_at, id`,
       productId
     );
+
+  const flags = (productId: ProductId): string[] =>
+    x
+      .all<{ flag: string }>(
+        "SELECT flag FROM product_flag WHERE product_id = ? AND deleted_at IS NULL ORDER BY flag",
+        productId
+      )
+      .map((row) => row.flag);
 
   const get = (productId: ProductId): ProductDetail | null => {
     const row = x.get<ProductRow>(
@@ -608,6 +640,7 @@ const createProducts = (
           productId: component.part_id,
           quantity: component.quantity as Qty4,
         })),
+      flags: flags(productId),
       description: row.description,
       status: row.status,
       axisIds,
@@ -665,6 +698,15 @@ const createProducts = (
       ).map((kind) => oneOf(PRODUCT_KINDS, kind, "stock", "kind"));
       where.push("p.kind IN (SELECT value FROM json_each(?))");
       params.push(JSON.stringify(kinds));
+    }
+    if (input.flag !== undefined && input.flag !== null) {
+      const names = (
+        typeof input.flag === "string" ? [input.flag] : input.flag
+      ).map((name) => oneOf(x.flags, name, "", "flag"));
+      where.push(
+        "p.id IN (SELECT product_id FROM product_flag WHERE flag IN (SELECT value FROM json_each(?)) AND deleted_at IS NULL)"
+      );
+      params.push(JSON.stringify(names));
     }
     if (input.groupId !== undefined && input.groupId !== null) {
       where.push(
@@ -866,6 +908,7 @@ const createProducts = (
       add("variants", fillText(t.tooManyVariants, { max: MAX_VARIANTS }));
     const keys = new Set<string>();
     const skus = new Set<string>();
+    const plus = new Set<number>();
     const ownVariants = new Set((before?.variants ?? []).map((v) => v.id));
     for (const variant of input.variants) {
       const field = `variants.${variant.key}`;
@@ -889,6 +932,25 @@ const createProducts = (
         )
           add(`${field}.sku`, fillText(t.skuTaken, { sku: variant.sku }));
       }
+      if (variant.scalePlu === false)
+        add(`${field}.scalePlu`, t.scalePluInvalid);
+      else if (variant.scalePlu !== undefined && variant.scalePlu !== null) {
+        const plu = variant.scalePlu;
+        if (plus.has(plu))
+          add(`${field}.scalePlu`, fillText(t.scalePluTwice, { plu }));
+        plus.add(plu);
+        const owner = x.get<{ name: string }>(
+          `SELECT p.name FROM product_variant v JOIN product_product p ON p.id = v.product_id
+           WHERE v.scale_plu = ? AND v.deleted_at IS NULL AND v.product_id IS NOT ?`,
+          plu,
+          productId
+        );
+        if (owner !== undefined)
+          add(
+            `${field}.scalePlu`,
+            fillText(t.scalePluTaken, { plu, name: owner.name })
+          );
+      }
       const valuesFit = Object.entries(variant.axisValues).every(
         ([axisId, valueId]) =>
           axisById.get(axisId)?.values.some((value) => value.id === valueId) ===
@@ -903,6 +965,19 @@ const createProducts = (
         add(`${field}.purchasePrice`, t.priceNegative);
       if (variant.salePrice === false)
         add(`${field}.salePrice`, t.priceNegative);
+    }
+
+    // A kept variant that says nothing keeps its PLU: another of the card may not take it.
+    for (const variant of input.variants) {
+      const kept =
+        variant.scalePlu === undefined
+          ? before?.variants.find((own) => own.id === variant.id)?.scalePlu
+          : undefined;
+      if (kept !== undefined && kept !== null && plus.has(kept))
+        add(
+          `variants.${variant.key}.scalePlu`,
+          fillText(t.scalePluTwice, { plu: kept })
+        );
     }
 
     // Units beside the base unit: each once, each live, each with a factor above zero.
@@ -1237,6 +1312,23 @@ const createProducts = (
         });
         rows.set(row.id, { ...row, version: updated.version as number });
       }
+    // A PLU let go goes first, so two variants of the card may swap theirs.
+    const letGo = new Set<string>();
+    for (const variant of card.variants) {
+      const stored =
+        variant.id === null ? null : stores.variant.require(variant.id);
+      if (
+        stored !== null &&
+        stored.scale_plu !== null &&
+        variant.scalePlu !== undefined &&
+        variant.scalePlu !== stored.scale_plu
+      ) {
+        letGo.add(stored.id as string);
+        stores.variant.update(stored.id as string, stored.version as number, {
+          scale_plu: null,
+        });
+      }
+    }
     card.variants.forEach((variant, index) => {
       const patch = {
         sku: variant.sku,
@@ -1250,6 +1342,9 @@ const createProducts = (
         axis_values: JSON.stringify(variant.axisValues),
         purchase_price: variant.purchasePrice as number | null,
         sale_price: variant.salePrice as number | null,
+        ...(variant.scalePlu === undefined
+          ? {}
+          : { scale_plu: variant.scalePlu as number | null }),
         status: variant.status,
         sort: index + 1,
       };
@@ -1264,10 +1359,11 @@ const createProducts = (
       }
       const row = stores.variant.require(variant.id);
       const diff = changed(row, patch);
-      if (Object.keys(diff).length > 0) {
+      const isChanged = Object.keys(diff).length > 0;
+      if (isChanged)
         stores.variant.update(variant.id, row.version as number, diff);
+      if (isChanged || letGo.has(variant.id))
         savedVariants.push({ variantId: variant.id, isNew: false });
-      }
       variantIdOfKey.set(variant.key, variant.id);
       variantIdOfKey.set(variant.id, variant.id);
     });
@@ -1398,6 +1494,26 @@ const createProducts = (
       });
     }
 
+    // The names the card is marked with; left out, kept.
+    if (card.flags !== undefined) {
+      const flagPairs = pairByKey(
+        card.flags,
+        isNew
+          ? []
+          : stores.flag.list({
+              where: "product_id = ?",
+              params: [productId],
+            }),
+        (name) => name,
+        (row) => row.flag as string
+      );
+      for (const row of flagPairs.left)
+        stores.flag.remove(row.id as string, row.version as number);
+      for (const [name, row] of flagPairs.pairs)
+        if (row === undefined)
+          stores.flag.insert({ product_id: productId, flag: name });
+    }
+
     // A change of the card's parts alone moves the card's version too (the optimistic lock of
     // the whole card).
     if (!rowChanged && x.data.journal.lastSeq() > partsFrom) x.touch(productId);
@@ -1511,6 +1627,7 @@ const createProducts = (
           stores.productUnit,
           stores.productAxis,
           stores.productCode,
+          stores.flag,
         ])
           removeAll(
             store.list({ where: "product_id = ?", params: [productId] }),
@@ -1580,6 +1697,7 @@ const createProducts = (
   return {
     get,
     list,
+    flags,
     save,
     setStatus,
     remove,

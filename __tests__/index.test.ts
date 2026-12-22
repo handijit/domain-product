@@ -9,12 +9,14 @@ import * as testing from "../lib/testing";
 
 const PURE_EXPORTS = [
   "BARCODE_KINDS",
+  "BARCODE_RULE_MEASURES",
   "BASE_FACTOR",
   "ACCOUNT_TYPE",
   "EXPIRY_KINDS",
   "INTERNAL_BARCODE_SERIES",
   "ISSUE_RULES",
   "MAX_AXES",
+  "MAX_SCALE_PLU",
   "MAX_UNIT_DECIMALS",
   "MAX_VARIANTS",
   "PART_QUALITY_CLASSES",
@@ -43,6 +45,7 @@ const PURE_EXPORTS = [
   "isProductError",
   "isValidEan13",
   "mergeProductTexts",
+  "readScaleLabel",
   "replaceFirstCode",
   "reviveProductError",
   "variantGrid",
@@ -81,7 +84,7 @@ describe("public entry points", () => {
   test("should work through the barrels", () => {
     expect(pure.isValidEan13(pure.internalEan13("2900000", 1))).toBe(true);
     expect(pure.SYSTEM_UNITS).toHaveLength(17);
-    expect(sqlite.PRODUCT_SCHEMA_VERSION).toBe(4);
+    expect(sqlite.PRODUCT_SCHEMA_VERSION).toBe(5);
     expect(sqlite.systemUnitId("adet")).toBe(sqlite.SEED_IDS.units[0]);
     expect(testing.productInput("A").variants).toHaveLength(1);
   });

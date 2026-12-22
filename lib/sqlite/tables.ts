@@ -201,6 +201,8 @@ const variant = defineTable({
     },
     status: { type: "text", specName: "durum" },
     sort: { type: "integer" },
+    // Step 5 (3.2.0).
+    scale_plu: { type: "integer", nullable: true, specName: "terazi_kodu" },
   },
   description:
     "A variant of a product (its stock code, axis values and prices): what is counted, priced and moved.",
@@ -276,6 +278,34 @@ const component = defineTable({
   },
   description:
     "A part a service or labour card brings along, with its quantity (the part's price is its own).",
+});
+
+const flag = defineTable({
+  name: "product_flag",
+  prefix: PREFIX,
+  class: "main",
+  columns: {
+    product_id: { type: "id", references: "product_product" },
+    flag: { type: "text", specName: "isaret" },
+  },
+  description:
+    "A name the program marks a card with (alcohol, tobacco, a cold chain); once per card.",
+});
+
+const barcodeRule = defineTable({
+  name: "product_barcode_rule",
+  prefix: PREFIX,
+  class: "main",
+  columns: {
+    name: { type: "text", specName: "kural_adi" },
+    prefix: { type: "text", specName: "onek" },
+    item_digits: { type: "integer", specName: "plu_hanesi" },
+    value_digits: { type: "integer", specName: "deger_hanesi" },
+    decimals: { type: "integer", specName: "ondalik" },
+    measure: { type: "text", specName: "olcu" },
+  },
+  description:
+    "How a scale's EAN-13 labels are read: the prefix (unique among live rules), the PLU's and the value's digits, a weight or a price.",
 });
 
 const supplierItem = defineTable({
@@ -385,6 +415,8 @@ const PRODUCT_TABLES = Object.freeze({
   barcode,
   productCode,
   component,
+  flag,
+  barcodeRule,
   supplierItem,
   unitAlias,
   priceList,

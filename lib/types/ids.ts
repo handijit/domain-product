@@ -18,6 +18,8 @@ type VariantId = Id<"product.variant">;
 type ProductUnitId = Id<"product.product_unit">;
 /** A barcode of a variant, in its base unit or in one of the product's units (`product_barcode`). */
 type BarcodeId = Id<"product.barcode">;
+/** How a scale's labels are read: a prefix, the PLU's and the value's digits (`product_barcode_rule`). */
+type BarcodeRuleId = Id<"product.barcode_rule">;
 /** An OEM, equivalent, manufacturer, supplier or old code of a product (`product_product_code`). */
 type ProductCodeId = Id<"product.product_code">;
 /** What a supplier calls a variant, by code or by name (`product_supplier_item`). */
@@ -35,6 +37,7 @@ export type {
   AxisId,
   AxisValueId,
   BarcodeId,
+  BarcodeRuleId,
   AccountId,
   GroupId,
   PriceListId,

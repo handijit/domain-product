@@ -2,12 +2,14 @@
 // the entry's public contract; this file holds no logic.
 import {
   BARCODE_KINDS,
+  BARCODE_RULE_MEASURES,
   BASE_FACTOR,
   ACCOUNT_TYPE,
   EXPIRY_KINDS,
   INTERNAL_BARCODE_SERIES,
   ISSUE_RULES,
   MAX_AXES,
+  MAX_SCALE_PLU,
   MAX_UNIT_DECIMALS,
   MAX_VARIANTS,
   PART_QUALITY_CLASSES,
@@ -45,6 +47,7 @@ import invalidFields from "./modules/invalid-fields";
 import isProductError from "./modules/is-product-error";
 import isValidEan13 from "./modules/is-valid-ean13";
 import mergeProductTexts from "./modules/merge-product-texts";
+import readScaleLabel from "./modules/read-scale-label";
 import replaceFirstCode from "./modules/replace-first-code";
 import reviveProductError from "./modules/revive-product-error";
 import variantGrid from "./modules/variant-grid";
@@ -56,6 +59,7 @@ import type {
   AxisId,
   AxisValueId,
   BarcodeId,
+  BarcodeRuleId,
   AccountId,
   GroupId,
   PriceListId,
@@ -73,6 +77,7 @@ import type {
   AxisInput,
   AxisValueInput,
   BarcodeInput,
+  BarcodeRuleInput,
   GroupInput,
   LinkBarcodeInput,
   PriceListInput,
@@ -102,6 +107,11 @@ import type {
   IssueRule,
   ListCursor,
   LookupResult,
+  ScaleLabel,
+  ScanResult,
+  BarcodeRule,
+  BarcodeRuleLayout,
+  BarcodeRuleMeasure,
   PartQualityClass,
   PriceList,
   PriceListLine,
@@ -130,6 +140,7 @@ import type {
 
 export {
   BARCODE_KINDS,
+  BARCODE_RULE_MEASURES,
   BASE_FACTOR,
   combinationCount,
   combinations,
@@ -145,6 +156,7 @@ export {
   isProductError,
   isValidEan13,
   MAX_AXES,
+  MAX_SCALE_PLU,
   MAX_UNIT_DECIMALS,
   MAX_VARIANTS,
   mergeProductTexts,
@@ -155,6 +167,7 @@ export {
   PRODUCT_KINDS,
   PRODUCT_SORT_FIELDS,
   replaceFirstCode,
+  readScaleLabel,
   reviveProductError,
   SEED_AXES,
   SERIAL_FORMATS,
@@ -180,7 +193,9 @@ export type {
   AxisValues,
   Barcode,
   BarcodeId,
+  BarcodeRuleId,
   BarcodeInput,
+  BarcodeRuleInput,
   BarcodeKind,
   BulkResult,
   AccountId,
@@ -193,6 +208,11 @@ export type {
   LinkBarcodeInput,
   ListCursor,
   LookupResult,
+  ScaleLabel,
+  ScanResult,
+  BarcodeRule,
+  BarcodeRuleLayout,
+  BarcodeRuleMeasure,
   PartQualityClass,
   PriceList,
   PriceListId,

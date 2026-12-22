@@ -4,6 +4,7 @@ import type {
   AxisId,
   AxisValueId,
   AccountId,
+  BarcodeRuleId,
   GroupId,
   PriceListId,
   PriceListLineId,
@@ -16,6 +17,7 @@ import type {
 import type {
   AxisValues,
   BarcodeKind,
+  BarcodeRuleLayout,
   ExpiryKind,
   IssueRule,
   ListCursor,
@@ -91,6 +93,11 @@ type VariantInput = {
   axisValues?: AxisValues;
   purchasePrice?: Price4 | null;
   salePrice?: Price4 | null;
+  /**
+   * The number a scale knows it by (PLU): a whole number from 1, no other live variant's. null for
+   * none. Left out, the variant keeps its own.
+   */
+  scalePlu?: number | null;
   status?: Status;
 };
 type BarcodeInput = {
@@ -168,6 +175,11 @@ type ProductInput = {
    */
   components?: readonly { productId: ProductId; quantity: number }[];
   /**
+   * The names the card is marked with, each one of `createProductService`'s `flags`. Left out, the
+   * card keeps its own; empty clears them.
+   */
+  flags?: readonly string[];
+  /**
    * The part's quality class (`PART_QUALITY_CLASSES` or one `createProductService`'s
    * `qualityClasses` adds); null for none. Left out, the card keeps its own.
    */
@@ -206,6 +218,8 @@ type ProductListInput = {
   groupId?: GroupId | readonly GroupId[] | null;
   /** A kind, or any of a list (an empty list finds nothing). */
   kind?: ProductKind | readonly ProductKind[] | null;
+  /** Cards marked with a flag, or with any of a list (an empty list finds nothing). */
+  flag?: string | readonly string[] | null;
   sort?: ProductSort;
   direction?: "asc" | "desc";
   /** The next page after this cursor (keyset); without it, the first page (or `offset`). */
@@ -213,6 +227,12 @@ type ProductListInput = {
   /** Rows to skip from the start, for a screen that pages by number; prefer `after`. */
   offset?: number;
   limit?: number;
+};
+/** A scale label's rule (`barcodes.rules.save`). */
+type BarcodeRuleInput = BarcodeRuleLayout & {
+  id: BarcodeRuleId | null;
+  version?: number;
+  name: string;
 };
 type LinkBarcodeInput = {
   code: string;
@@ -293,6 +313,7 @@ type PriceResolveInput = {
 };
 
 export type {
+  BarcodeRuleInput,
   AxisInput,
   AxisValueInput,
   BarcodeInput,

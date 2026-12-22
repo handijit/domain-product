@@ -154,10 +154,12 @@ Every table starts with `product_` (package catalog §2.6) and is declared in `P
 | `product_axis_value`      | main      | yes    | A value of an axis with the short code a stock code takes; unique within its axis                          |
 | `product_product`         | main      | yes    | A card: code, name, group, base unit, tracking, expiry and issue rules, VAT, custom fields (`custom_json`) |
 | `product_product_axis`    | main      | yes    | An axis a product's variants are made of, in the product's order                                           |
-| `product_variant`         | main      | yes    | A variant (stock code, axis values, label, purchase and sale price): what is counted, priced and moved     |
+| `product_variant`         | main      | yes    | A variant (stock code, axis values, label, prices, a scale's PLU): what is counted, priced and moved       |
 | `product_product_unit`    | main      | yes    | A unit of one product beside its base unit and its factor (`Qty4`: 1 koli of 12 adet = 120 000)            |
 | `product_barcode`         | main      | yes    | A barcode of a variant, in its base unit or in a product unit (a carton barcode)                           |
 | `product_product_code`    | main      | yes    | An OEM, equivalent, manufacturer, supplier or old code                                                     |
+| `product_flag`            | main      | yes    | A name the program marks a card with (alcohol, tobacco, a cold chain); once per card                       |
+| `product_barcode_rule`    | main      | yes    | How a scale's EAN-13 labels are read: prefix (unique), PLU and value digits, decimals, weight or price     |
 | `product_supplier_item`   | main      | yes    | What a supplier (or every supplier) calls a variant, by its code or an item name, and in which unit        |
 | `product_unit_alias`      | main      | yes    | A unit code outside GİB's list (NIU, BX) and the unit it is                                                |
 | `product_price_list`      | main      | yes    | A price list: name (unique among live lists), currency, VAT basis, first and last day                      |
@@ -227,6 +229,7 @@ The indexes and the query each one carries:
 | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `ProductError`, `isProductError`, `reviveProductError`, `invalidFields`                                                                                                     | The refusal: data's `ServiceError` with `INVALID`, `NOT_FOUND`, `CONFLICT` and the fields to correct.                                                                                                                                                     |
 | `PRODUCT_TEXTS`, `mergeProductTexts(overrides)`, `fillText(text, values)`                                                                                                   | Every sentence (Turkish, 1.0's wording); a program replaces any of them.                                                                                                                                                                                  |
+| `readScaleLabel(code, rules)`, `BARCODE_RULE_MEASURES`, `MAX_SCALE_PLU`                                                                                                     | A scale label's rule, PLU and value, by the longest matching prefix; null for another code or a wrong check digit.                                                                                                                                        |
 | `ean13CheckDigit`, `isValidEan13`, `internalEan13(prefix, value)`                                                                                                           | EAN-13 check digits; the shop's own codes (`2900000…`).                                                                                                                                                                                                   |
 | `variantKey`, `defaultSku`, `variantLabel`, `combinations`, `combinationCount`, `variantGrid`                                                                               | The size × colour model: keys, default stock codes, labels, the combinations of chosen values, the grid.                                                                                                                                                  |
 | `UNIT_KINDS`, `PRODUCT_KINDS`, `STOCKLESS_KINDS`, `TRACKING_KINDS`, `EXPIRY_KINDS`, `ISSUE_RULES`, `SERIAL_FORMATS`, `PART_QUALITY_CLASSES`, `STATUSES`, `BARCODE_KINDS`, … | The lists: a closed one is the CHECK of its column; `PRODUCT_CODE_KINDS`, `SERIAL_FORMATS` and `PART_QUALITY_CLASSES` a sector package extends (`codeKinds`, `serialFormats`, `qualityClasses`). `STOCKLESS_KINDS` (`service`, `labor`) never keep stock. |
@@ -237,10 +240,10 @@ The indexes and the query each one carries:
 Types: the ids (`ProductId`, `VariantId`, `UnitId`, `ProductUnitId`, `AxisId`, `AxisValueId`,
 `GroupId`, `AccountId`, …), the model (`Unit`, `Group`, `Axis`, `ProductDetail`,
 `ProductListRow`, `ProductPage`, `ListCursor`, `Variant`, `Barcode`, `ProductCode`,
-`ProductCodeRecord`, `LookupResult`, `VariantPick`, `SupplierItemMatch`, `BulkResult`,
+`ProductCodeRecord`, `LookupResult`, `ScanResult`, `ScaleLabel`, `BarcodeRule`, `BarcodeRuleLayout`, `VariantPick`, `SupplierItemMatch`, `BulkResult`,
 `ProductOtv`, `PriceList`, `PriceListLine`, `PriceResolution`, `PriceSource`), the inputs
 (`ProductInput`, `UnitInput`, `GroupInput`, `AxisInput`, `AxisValueInput`,
-`ProductCodeSaveInput`, `ProductCodeSeries`, `ProductListInput`, `LinkBarcodeInput`, `SupplierItemInput`,
+`ProductCodeSaveInput`, `ProductCodeSeries`, `ProductListInput`, `LinkBarcodeInput`, `BarcodeRuleInput`, `SupplierItemInput`,
 `PriceListInput`, `PriceListListInput`, `PriceListLineInput`, `PriceResolveInput`, …) and the
 events (`ProductEvent`, `Refuse`). `@handijitcom/domain-product/sqlite` adds `GroupNode` (data's
 `TreeNode<Group>`), `PriceListsPart` and the record's `ProductRecord`, `ProductRecordOptions`,
@@ -252,9 +255,9 @@ events (`ProductEvent`, `Refuse`). `@handijitcom/domain-product/sqlite` adds `Gr
 | Name                                                                                                         | What it does                                                                                                                                                                     |
 | ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `migrateProductSchema(db, { transaction? })`, `productSchemaVersion(db)`                                     | The tables and the shipped rows, in one transaction (`product_schema`); a newer file throws `SchemaTooNewError`.                                                                 |
-| `PRODUCT_TABLES`, `PRODUCT_SCHEMA_SQL`, `PRODUCT_SCHEMA_STEPS`, `PRODUCT_SCHEMA_VERSION`                     | The declarations and the migration (3 steps; `PRODUCT_SCHEMA_SQL` is step 1).                                                                                                    |
+| `PRODUCT_TABLES`, `PRODUCT_SCHEMA_SQL`, `PRODUCT_SCHEMA_STEPS`, `PRODUCT_SCHEMA_VERSION`                     | The declarations and the migration (5 steps; `PRODUCT_SCHEMA_SQL` is step 1).                                                                                                    |
 | `systemUnitId(symbol)`, `seedAxisId(name)`, `seedAxisValueId(axis, value)`, `fixedId`, `SEED_IDS`, `SEED_AT` | The shipped rows' fixed ids (`uuidV7From(0, SHA-256("product.<entity>                                                                                                            | <key>"))`), the same in every file. |
-| `createProductService(context, { onEvent?, texts?, codeKinds?, serialFormats?, qualityClasses? })`           | The service face (below); `codeKinds`, `serialFormats` and `qualityClasses` are a sector package's additions to the three open lists (lower-case names, `[a-z][a-z0-9_]{0,39}`). |
+| `createProductService(context, { onEvent?, texts?, codeKinds?, serialFormats?, qualityClasses?, flags? })`   | The service face (below); `codeKinds`, `serialFormats` and `qualityClasses` are a sector package's additions to the three open lists (lower-case names, `[a-z][a-z0-9_]{0,39}`). |
 | `productRecord(context, service, options?)`                                                                  | The card as `@handijitcom/engine-kit`'s `RecordService`: `{ list, get, save, remove, undoInsert }` (see [The card as an engine's record](#the-card-as-an-engines-record)).       |
 | `productSearchText(row)`                                                                                     | What the store folds into a product's `search`.                                                                                                                                  |
 
@@ -265,9 +268,9 @@ events (`ProductEvent`, `Refuse`). `@handijitcom/domain-product/sqlite` adds `Gr
 | `units`         | `list()` (shipped first, with usage), `save(input)` (a shipped unit's symbol and kind stay), `remove(id)` (only a user's unused unit)                                                                                                                                                                                                                                   |
 | `groups`        | `list()` (paths, Turkish order, product counts), `tree()` (data's `buildTree`, siblings by `name_sort`), `save(input)`, `move(id, parentId, version?)` (a cycle is `INVALID` on `parentId`), `remove(id)` (products and sub-groups move up; `product.group.removing` may refuse)                                                                                        |
 | `axes`          | `list()`, `save(input)` (the full value list; a used value stays; swaps go through a temporary key; relabels and reindexes), `saveValue(axisId, { id, version?, value, shortCode? })` (one value, the same checks, fields `value` and `shortCode`), `relabel(axisId)`                                                                                                   |
-| `products`      | `get(id)`, `list({ query, ids, status, groupId, kind, sort, direction, after, offset, limit })`, `save(card)`, `setStatus(ids, status)`, `remove(ids)`, `nextCode({ prefix, width? }?)` (`sort`: `name`, `code`, `updated`, `price`; `kind` and `groupId` take one or a list)                                                                                           |
+| `products`      | `get(id)`, `list({ query, ids, status, groupId, kind, flag, sort, direction, after, offset, limit })`, `save(card)`, `flags(id)`, `setStatus(ids, status)`, `remove(ids)`, `nextCode({ prefix, width? }?)` (`sort`: `name`, `code`, `updated`, `price`; `kind` and `groupId` take one or a list)                                                                        |
 | `variants`      | `get(id)` (with its product's line fields), `list(productId)`, `pick(query, limit)` (a line picker), `setPurchasePrice(id, price)` (a goods receipt's last price)                                                                                                                                                                                                       |
-| `barcodes`      | `lookup(code, purpose?)`, `link({ code, variantId, unitId })`, `unlink(code)`, `generateInternal()`                                                                                                                                                                                                                                                                     |
+| `barcodes`      | `lookup(code, purpose?)`, `resolve(code, purpose?)` (the same, then a scale label: see [Scale labels](#scale-labels)), `rules.list()`, `rules.save(rule)`, `rules.remove(id, version?)`, `link({ code, variantId, unitId })`, `unlink(code)`, `generateInternal()`                                                                                                      |
 | `codes`         | `list(productId)`, `save({ id, version?, productId, kind, code, note?, accountId? })`, `remove(id, version?)` (one code beside the card's whole write; the index follows), `find(code, { kind?, accountId? })`                                                                                                                                                          |
 | `supplierItems` | `match(supplierId, kind, code)`, `remember({ supplierId, kind, code, variantId, productUnitId })`                                                                                                                                                                                                                                                                       |
 | `unitAliases`   | `resolve(unitCode)`, `remember(unitCode, unitId)`, `list()`                                                                                                                                                                                                                                                                                                             |
@@ -323,6 +326,43 @@ away from zero.
 
 A new code of a card is its last one. To change a barcode or a code and keep its place, name the
 one it `replaces`: `{ code: "999", variantKey, replaces: "111" }`.
+
+### Scale labels
+
+A counter scale prints an EAN-13 of its own: a prefix, the product's PLU, the weight or the price,
+the check digit. A rule says where each is; the PLU is on the variant (`scalePlu`), a number, so
+`00007` and `7` are one.
+
+```ts
+service.barcodes.rules.save({
+  id: null,
+  name: "Tartı (gram)",
+  prefix: "27",
+  itemDigits: 5,
+  valueDigits: 5, // prefix + PLU + value = 12 digits
+  decimals: 3, // grams of a kilogram; 2 for kuruş of a price
+  measure: "weight", // or "price"
+});
+const scan = service.barcodes.resolve("2700007012352");
+// { found: true, unitSymbol: "kg", label: { plu: 7, quantity: 12350, amount: null, … }, … }
+```
+
+- A stored barcode, stock code or product code is found first, so the shop's own `2900000…` codes
+  never read as a label. `label` is null for them.
+- Two live rules never have one prefix; of nested ones (`27`, `270`) the longest reads.
+- `quantity` (`Qty4`) is in the product's base unit: kilogram, gram, or through the kilogram or
+  gram unit the card has. It is null for a card with neither, and on a price label, where `amount`
+  (`Kurus`) is the line's amount and the program works out the quantity from its own price.
+- A label whose PLU no variant has is `found: false` with its `label`: say the PLU is unknown
+  rather than offering to link that one label.
+- A rule has `@handijitcom/print`'s `VariableMeasureRule` fields (`kind` is `measure`), for printing.
+  A GS1 code is `@handijitcom/print`'s `parseGs1`; look its GTIN up with `lookup`.
+
+### Marks on a card
+
+`flags` names what a program marks cards with: `createProductService(context, { flags: ["alcohol",
+"tobacco"] })`. `products.save({ flags })` replaces a card's marks (left out, kept), `products.flags(id)`
+reads them for a line, `products.list({ flag })` filters by them. What a mark forbids is the program's.
 
 ### The card as an engine's record
 

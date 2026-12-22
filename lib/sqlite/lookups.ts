@@ -41,6 +41,18 @@ import type { ProductSearch } from "./search";
 /** The kinds a line picker leaves out, as an SQL list (`'service', 'labor'`). */
 const STOCKLESS_SQL = STOCKLESS_KINDS.map((kind) => `'${kind}'`).join(", ");
 
+/** Where a scanned or typed code is looked for: the barcodes, the stock codes, the product codes. */
+const CODE_SQL = `SELECT variant_id, product_unit_id, 'barcode' AS matched_by, 1 AS rank FROM product_barcode
+    WHERE code_key = ?1 AND deleted_at IS NULL
+  UNION ALL SELECT id, NULL, 'sku', 2 FROM product_variant WHERE sku_key = ?1 AND deleted_at IS NULL
+  UNION ALL SELECT (SELECT id FROM product_variant WHERE product_id = p2.id AND deleted_at IS NULL
+                     ORDER BY sort, created_at, id LIMIT 1), NULL, 'code', 3
+    FROM product_product p2 WHERE code_key = ?1 AND deleted_at IS NULL`;
+
+/** The same row for a variant itself: a barcode of a scale named it. */
+const VARIANT_SQL =
+  "SELECT id AS variant_id, NULL AS product_unit_id, 'barcode' AS matched_by, 1 AS rank FROM product_variant WHERE id = ?1";
+
 /** A variant with what a document line needs of its product. */
 type VariantInfo = Variant & {
   productId: ProductId;
@@ -62,6 +74,8 @@ type LookupsPart = {
     code: string,
     purpose?: "purchase" | "sale"
   ) => LookupResult;
+  /** What `lookup` answers for a variant itself (a scale label's PLU), in its base unit. */
+  readonly ofVariant: (variantId: VariantId) => LookupResult;
   readonly link: (input: LinkBarcodeInput) => VariantId;
   readonly unlink: (code: string) => boolean;
   readonly generateInternal: () => string;
@@ -122,6 +136,18 @@ const createLookups = (
     const trimmed = code.trim();
     const key = uniqueKey(trimmed);
     if (key === "") return { found: false, code: trimmed };
+    return find(CODE_SQL, key, trimmed, purpose);
+  };
+
+  const ofVariant = (variantId: VariantId): LookupResult =>
+    find(VARIANT_SQL, variantId, "", undefined);
+
+  const find = (
+    source: string,
+    key: string,
+    code: string,
+    purpose: "purchase" | "sale" | undefined
+  ): LookupResult => {
     const row = x.get<{
       matched_by: "barcode" | "sku" | "code";
       variant_id: string;
@@ -146,12 +172,7 @@ const createLookups = (
               b.product_unit_id, pu_unit.symbol AS unit_symbol, pu.factor, bu.symbol AS base_symbol,
               bu.decimals AS base_decimals, p.kind, p.tracking, p.expiry_kind, v.purchase_price,
               v.sale_price, p.vat_rate
-       FROM (SELECT variant_id, product_unit_id, 'barcode' AS matched_by, 1 AS rank FROM product_barcode
-               WHERE code_key = ?1 AND deleted_at IS NULL
-             UNION ALL SELECT id, NULL, 'sku', 2 FROM product_variant WHERE sku_key = ?1 AND deleted_at IS NULL
-             UNION ALL SELECT (SELECT id FROM product_variant WHERE product_id = p2.id AND deleted_at IS NULL
-                                ORDER BY sort, created_at, id LIMIT 1), NULL, 'code', 3
-               FROM product_product p2 WHERE code_key = ?1 AND deleted_at IS NULL) b
+       FROM (${source}) b
        JOIN product_variant v ON v.id = b.variant_id AND v.deleted_at IS NULL
        JOIN product_product p ON p.id = v.product_id AND p.deleted_at IS NULL
        JOIN product_unit bu ON bu.id = p.base_unit_id
@@ -160,7 +181,7 @@ const createLookups = (
        ORDER BY b.rank LIMIT 1`,
       key
     );
-    if (row === undefined) return { found: false, code: trimmed };
+    if (row === undefined) return { found: false, code };
     const fallback =
       purpose === undefined || row.matched_by === "barcode"
         ? undefined
@@ -501,6 +522,7 @@ const createLookups = (
       axis_values: string;
       purchase_price: number | null;
       sale_price: number | null;
+      scale_plu: number | null;
       status: Status;
       code: string;
       name: string;
@@ -512,7 +534,7 @@ const createLookups = (
       product_status: Status;
     }>(
       `SELECT v.id, v.version, v.product_id, v.sku, v.sku_key, v.label, v.axis_values, v.purchase_price,
-              v.sale_price, v.status, p.code, p.name, p.kind, p.base_unit_id, p.tracking, p.expiry_kind,
+              v.sale_price, v.scale_plu, v.status, p.code, p.name, p.kind, p.base_unit_id, p.tracking, p.expiry_kind,
               p.vat_rate, p.status AS product_status
        FROM product_variant v JOIN product_product p ON p.id = v.product_id
        WHERE v.id = ? AND v.deleted_at IS NULL AND p.deleted_at IS NULL`,
@@ -613,6 +635,7 @@ const createLookups = (
 
   return {
     lookup,
+    ofVariant,
     link,
     unlink,
     generateInternal,

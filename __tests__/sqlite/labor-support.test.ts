@@ -266,10 +266,16 @@ describe("schema step 3 (2.2.0)", { timeout: 30_000 }, () => {
   it("rebuilds a 2.1 file's card table and keeps its rows, indexes, trigger, search and every reference", () => {
     const db = openFile21();
     const before = snapshot(db);
-    // Step 3, then step 4 (2.3.0) adds its columns and table beside the rebuilt card table.
-    expect(migrateProductSchema(db)).toEqual({ from: 2, to: 4 });
-    expect(productSchemaVersion(db)).toBe(4);
+    // Step 3 alone, then the later steps add their columns and tables beside it.
+    expect(
+      migrateModule(db, {
+        name: "product",
+        steps: PRODUCT_SCHEMA_STEPS.slice(0, 3),
+      })
+    ).toEqual({ from: 2, to: 3 });
     expect(snapshot(db)).toEqual(before);
+    expect(migrateProductSchema(db)).toEqual({ from: 3, to: 5 });
+    expect(productSchemaVersion(db)).toBe(5);
     expect(db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
     expect(db.prepare("PRAGMA defer_foreign_keys").get()).toEqual({
       defer_foreign_keys: 0,
@@ -370,7 +376,7 @@ describe("schema step 3 (2.2.0)", { timeout: 30_000 }, () => {
     const db = openFile21();
     db.exec("BEGIN");
     db.exec("PRAGMA defer_foreign_keys = ON");
-    expect(migrateProductSchema(db)).toEqual({ from: 2, to: 4 });
+    expect(migrateProductSchema(db)).toEqual({ from: 2, to: 5 });
     expect(db.prepare("PRAGMA defer_foreign_keys").get()).toEqual({
       defer_foreign_keys: 1,
     });

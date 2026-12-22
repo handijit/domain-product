@@ -1,7 +1,8 @@
-import type { Pct2, Price4, Qty4 } from "@handijitcom/decimal";
+import type { Kurus, Pct2, Price4, Qty4 } from "@handijitcom/decimal";
 
 import type {
   BARCODE_KINDS,
+  BARCODE_RULE_MEASURES,
   EXPIRY_KINDS,
   ISSUE_RULES,
   PART_QUALITY_CLASSES,
@@ -17,6 +18,7 @@ import type {
   AxisId,
   AxisValueId,
   AccountId,
+  BarcodeRuleId,
   GroupId,
   PriceListId,
   PriceListLineId,
@@ -46,6 +48,7 @@ type PartQualityClass =
   (typeof PART_QUALITY_CLASSES)[number] | (string & Record<never, never>);
 type Status = (typeof STATUSES)[number];
 type BarcodeKind = (typeof BARCODE_KINDS)[number];
+type BarcodeRuleMeasure = (typeof BARCODE_RULE_MEASURES)[number];
 /** A product code's kind: one of `PRODUCT_CODE_KINDS`, or one a sector package adds (`codeKinds`). */
 type ProductCodeKind =
   (typeof PRODUCT_CODE_KINDS)[number] | (string & Record<never, never>);
@@ -107,6 +110,8 @@ type Variant = {
   label: string;
   purchasePrice: Price4 | null;
   salePrice: Price4 | null;
+  /** The number a scale knows it by (PLU), unique among live variants; null for none. */
+  scalePlu: number | null;
   status: Status;
 };
 type Barcode = {
@@ -207,6 +212,11 @@ type ProductDetail = {
   workHours: number | null;
   /** The parts the card brings along, in order (a service's parts); empty for none. */
   components: ProductComponent[];
+  /**
+   * The names the program marks the card with (alcohol, tobacco, a cold chain), of
+   * `createProductService`'s `flags`, in name order; empty for none.
+   */
+  flags: string[];
   description: string;
   status: Status;
   axisIds: AxisId[];
@@ -283,6 +293,45 @@ type LookupResult =
       salePrice: Price4 | null;
       vatRate: Pct2;
     };
+/** How an EAN-13 of a scale is laid out: `prefix + itemDigits + valueDigits` is 12 digits. */
+type BarcodeRuleLayout = {
+  /** The leading digits, starting with 2 (`27`). */
+  prefix: string;
+  /** Digits of the PLU. */
+  itemDigits: number;
+  /** Digits of the weight or the price. */
+  valueDigits: number;
+  /** Digits of the value after the decimal point: 3 for grams of a kilogram, 2 for kuruş. */
+  decimals: number;
+  measure: BarcodeRuleMeasure;
+};
+/** A stored rule; no two live rules have one prefix, and of nested prefixes the longest reads. */
+type BarcodeRule = BarcodeRuleLayout & {
+  id: BarcodeRuleId;
+  version: number;
+  name: string;
+};
+/** What a scale label said. */
+type ScaleLabel = {
+  ruleId: BarcodeRuleId;
+  measure: BarcodeRuleMeasure;
+  plu: number;
+  /** The value as printed: `units / 10 ** decimals` kilograms or liras. */
+  units: number;
+  decimals: number;
+  /**
+   * The weight in the product's base unit; null on a price label, for an unknown PLU and for a
+   * product with neither kilogram nor gram among its units.
+   */
+  quantity: Qty4 | null;
+  /** The line's amount on a price label, null on a weight label. */
+  amount: Kurus | null;
+};
+/**
+ * A scan (`barcodes.resolve`): the lookup, with the scale label it was read from. A label whose
+ * PLU no variant has is `found: false` with its `label`, so the screen can name the PLU.
+ */
+type ScanResult = LookupResult & { label: ScaleLabel | null };
 /** A variant for a line picker. Its stock is the stock ledger's to add. */
 type VariantPick = {
   variantId: VariantId;
@@ -371,11 +420,16 @@ type BulkResult = {
 };
 
 export type {
+  ScaleLabel,
+  ScanResult,
   Axis,
   AxisValue,
   AxisValues,
   Barcode,
   BarcodeKind,
+  BarcodeRule,
+  BarcodeRuleLayout,
+  BarcodeRuleMeasure,
   BulkResult,
   ExpiryKind,
   Group,

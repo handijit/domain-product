@@ -63,6 +63,12 @@ const BARCODE_KINDS = [
   "scale",
 ] as const;
 
+/** What a scale label's value is: a weight in kilograms or a price in liras. */
+const BARCODE_RULE_MEASURES = ["weight", "price"] as const;
+
+/** The highest PLU a scale label's ten digits hold. */
+const MAX_SCALE_PLU = 9_999_999_999;
+
 /** The kinds of the other codes a product is known by; a sector package adds its own (`codeKinds`). */
 const PRODUCT_CODE_KINDS = [
   "oem",
@@ -168,12 +174,14 @@ const SEED_AXES: readonly SeedAxis[] = [
 
 export {
   BARCODE_KINDS,
+  BARCODE_RULE_MEASURES,
   BASE_FACTOR,
   ACCOUNT_TYPE,
   EXPIRY_KINDS,
   INTERNAL_BARCODE_SERIES,
   ISSUE_RULES,
   MAX_AXES,
+  MAX_SCALE_PLU,
   MAX_UNIT_DECIMALS,
   MAX_VARIANTS,
   PART_QUALITY_CLASSES,

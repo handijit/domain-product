@@ -410,10 +410,40 @@ CREATE INDEX product_component_part_idx ON product_component (part_id) WHERE del
 `;
 
 /**
+ * Step 5 (3.2.0): a variant's PLU, the rules a scale's labels are read with, and the names a card
+ * is marked with. Existing rows are untouched: no PLU, no flag, no rule.
+ */
+const PRODUCT_STEP_5_SQL = `
+ALTER TABLE product_variant ADD COLUMN scale_plu INTEGER
+  CHECK (scale_plu IS NULL OR scale_plu BETWEEN 1 AND 9999999999);
+CREATE UNIQUE INDEX product_variant_scale_plu_idx ON product_variant (scale_plu)
+  WHERE scale_plu IS NOT NULL AND deleted_at IS NULL;
+CREATE TABLE product_flag (
+  ${COMMON_COLUMNS_SQL},
+  product_id TEXT NOT NULL REFERENCES product_product (id),
+  flag TEXT NOT NULL
+);
+CREATE UNIQUE INDEX product_flag_product_idx ON product_flag (product_id, flag) WHERE deleted_at IS NULL;
+CREATE INDEX product_flag_flag_idx ON product_flag (flag, product_id) WHERE deleted_at IS NULL;
+CREATE TABLE product_barcode_rule (
+  ${COMMON_COLUMNS_SQL},
+  name TEXT NOT NULL,
+  prefix TEXT NOT NULL CHECK (prefix GLOB '2*' AND prefix NOT GLOB '*[^0-9]*'),
+  item_digits INTEGER NOT NULL CHECK (item_digits >= 1),
+  value_digits INTEGER NOT NULL CHECK (value_digits >= 1),
+  decimals INTEGER NOT NULL CHECK (decimals BETWEEN 0 AND value_digits),
+  measure TEXT NOT NULL CHECK (measure IN ('weight', 'price')),
+  CHECK (length(prefix) + item_digits + value_digits = 12)
+);
+CREATE UNIQUE INDEX product_barcode_rule_prefix_idx ON product_barcode_rule (prefix) WHERE deleted_at IS NULL;
+`;
+
+/**
  * Every step, in order: step `n` takes the tables from version `n - 1` to `n`. Step 1 is the
  * tables and the shipped rows of 1.0.0 (no file was made before it); step 2 renames the custom
  * field columns; step 3 rebuilds the card's table for `labor`, `support_days` and `quality_class`;
- * step 4 adds `work_type`, `work_hours` and the card's parts (`product_component`).
+ * step 4 adds `work_type`, `work_hours` and the card's parts (`product_component`); step 5 adds
+ * `scale_plu`, the flags (`product_flag`) and the scale label rules (`product_barcode_rule`).
  */
 const PRODUCT_SCHEMA_STEPS: readonly ModuleStep[] = [
   (db: SqlConnection): void => {
@@ -426,6 +456,9 @@ const PRODUCT_SCHEMA_STEPS: readonly ModuleStep[] = [
   rebuildProductTable,
   (db: SqlConnection): void => {
     db.exec(PRODUCT_STEP_4_SQL);
+  },
+  (db: SqlConnection): void => {
+    db.exec(PRODUCT_STEP_5_SQL);
   },
 ];
 

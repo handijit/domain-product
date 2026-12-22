@@ -6,6 +6,24 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.2.0] - 2026-12-22
+
+A till's scale labels and the marks a program puts on cards.
+
+### Added
+
+- `barcodes.resolve(code, purpose?)`: what `lookup` finds, else a scale label by its rule and the
+  variant's PLU, with the weight in the product's base unit or the price in kuruş (`label`).
+- `barcodes.rules` (`list`, `save`, `remove`): the rules of a shop's scale labels
+  (`product_barcode_rule`): prefix, PLU and value digits, decimals, weight or price.
+- `scalePlu` on a variant: a whole number from 1, unique among live variants; left out of a save,
+  kept.
+- `flags` on a card, `products.flags(id)` and `products.list({ flag })`: names of
+  `createProductService`'s `flags` option (`product_flag`).
+- `readScaleLabel(code, rules)`, `BARCODE_RULE_MEASURES`, `MAX_SCALE_PLU`.
+- Schema step 5 (`PRODUCT_SCHEMA_VERSION` 5): the PLU column and the two tables; stored rows are
+  untouched.
+
 ## [3.1.0] - 2026-12-22
 
 The product card as an engine's record, moved from the service engine so that every engine's
