@@ -106,6 +106,8 @@ type LookupsPart = {
   ) => Qty4;
   readonly getVariant: (variantId: VariantId) => VariantInfo | null;
   readonly setPurchasePrice: (variantId: VariantId, price: Price4) => boolean;
+  /** Gives a variant another sale price without writing the rest of its card. */
+  readonly setSalePrice: (variantId: VariantId, price: Price4) => boolean;
   readonly listVariants: (productId: ProductId) => Variant[];
   readonly pick: (query: string, limit?: number) => VariantPick[];
 };
@@ -609,27 +611,65 @@ const createLookups = (
     }));
   };
 
+  type PriceColumn = "purchase_price" | "sale_price";
+  /** A live variant with one of its prices, for a new one that is not below zero. */
+  const pricedRow = (
+    variantId: VariantId,
+    price: Price4,
+    column: PriceColumn,
+    field: string
+  ) => {
+    if (!Number.isSafeInteger(price) || price < 0)
+      x.fail("INVALID", x.texts.products.priceNegative, field);
+    return (
+      x.get<{
+        id: string;
+        version: number;
+        product_id: string;
+        price: number | null;
+      }>(
+        `SELECT v.id, v.version, v.product_id, v.${column} AS price
+         FROM product_variant v JOIN product_product p ON p.id = v.product_id
+         WHERE v.id = ? AND v.deleted_at IS NULL AND p.deleted_at IS NULL`,
+        variantId
+      ) ?? x.fail("NOT_FOUND", x.texts.barcodes.variantNotFound, "variantId")
+    );
+  };
+
   /**
    * Leaves a goods receipt's price on the card: the variant's last purchase price (before VAT,
    * per base unit). Answers whether it changed; an equal price writes nothing.
    */
   const setPurchasePrice = (variantId: VariantId, price: Price4): boolean =>
     x.data.transaction(() => {
-      if (!Number.isSafeInteger(price) || price < 0)
-        x.fail("INVALID", x.texts.products.priceNegative, "purchasePrice");
-      const row = x.get<{
-        id: string;
-        version: number;
-        purchase_price: number | null;
-      }>(
-        `SELECT v.id, v.version, v.purchase_price FROM product_variant v JOIN product_product p ON p.id = v.product_id
-         WHERE v.id = ? AND v.deleted_at IS NULL AND p.deleted_at IS NULL`,
-        variantId
+      const row = pricedRow(
+        variantId,
+        price,
+        "purchase_price",
+        "purchasePrice"
       );
-      if (row === undefined)
-        x.fail("NOT_FOUND", x.texts.barcodes.variantNotFound, "variantId");
-      if (row.purchase_price === price) return false;
+      if (row.price === price) return false;
       x.stores.variant.update(row.id, row.version, { purchase_price: price });
+      return true;
+    });
+
+  /**
+   * Gives a variant another sale price without writing the rest of its card: a raise of a whole
+   * shelf. Answers whether it changed; an equal price writes nothing.
+   */
+  const setSalePrice = (variantId: VariantId, price: Price4): boolean =>
+    x.data.transaction(() => {
+      const row = pricedRow(variantId, price, "sale_price", "salePrice");
+      if (row.price === price) return false;
+      x.stores.variant.update(row.id, row.version, { sale_price: price });
+      x.touch(row.product_id);
+      x.emit({
+        type: "product.variant.priced",
+        productId: row.product_id as ProductId,
+        variantId,
+        before: row.price as Price4 | null,
+        after: price,
+      });
       return true;
     });
 
@@ -649,6 +689,7 @@ const createLookups = (
     fromBase,
     getVariant,
     setPurchasePrice,
+    setSalePrice,
     listVariants,
     pick,
   };

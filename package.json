@@ -1,6 +1,6 @@
 {
   "name": "@handijitcom/domain-product",
-  "version": "3.4.1",
+  "version": "3.5.0",
   "description": "The product card of Han Dijit desktop programs on the data contract: units and conversions, a group tree, variant axes and the size-colour grid, barcodes and product codes, supplier items, taxes, price lists and line prices, Turkish search and sort keys; SQLite tables and migrations and a service face with in-transaction events.",
   "author": "Ahmet ilhan <ahmetilhan.dev@gmail.com>",
   "license": "MIT",

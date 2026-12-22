@@ -6,6 +6,13 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.5.0] - 2026-12-22
+
+### Added
+
+- `variants.setSalePrice(id, price)` and the event `product.variant.priced`: a raise of thousands of
+  products writes each price alone. Saving the whole card for it took more than twice as long.
+
 ## [3.4.1] - 2026-12-22
 
 ### Fixed

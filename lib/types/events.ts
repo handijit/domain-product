@@ -1,3 +1,5 @@
+import type { Price4 } from "@handijitcom/decimal";
+
 import type {
   AxisId,
   GroupId,
@@ -66,6 +68,14 @@ type ProductEvent =
       readonly productId: ProductId;
       readonly variantId: VariantId;
       readonly isNew: boolean;
+    }
+  /** `variants.setSalePrice` gave a variant another price; the rest of its card is as it was. */
+  | {
+      readonly type: "product.variant.priced";
+      readonly productId: ProductId;
+      readonly variantId: VariantId;
+      readonly before: Price4 | null;
+      readonly after: Price4;
     }
   /** A variant left out of a saved card is about to go: one with movements stays. */
   | {

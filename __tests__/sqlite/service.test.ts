@@ -322,6 +322,36 @@ describe("variants.setPurchasePrice", () => {
   });
 });
 
+describe("variants.setSalePrice", () => {
+  it("writes the price alone, moves the card's version and tells both prices", () => {
+    const { service, log } = openService();
+    const id = service.products.save(productInput("SP"));
+    const before = service.products.get(id)!;
+    const { id: variantId, salePrice } = before.variants[0]!;
+    log.clear();
+    expect(service.variants.setSalePrice(variantId, p(425_000))).toBe(true);
+    expect(service.variants.setSalePrice(variantId, p(425_000))).toBe(false);
+    expect(service.variants.get(variantId)).toMatchObject({
+      salePrice: 425_000,
+      version: 2,
+    });
+    expect(log.events).toEqual([
+      {
+        type: "product.variant.priced",
+        productId: id,
+        variantId,
+        before: salePrice,
+        after: 425_000,
+      },
+    ]);
+    // A card read before the raise does not write its old price back.
+    expect(() => service.products.save(before)).toThrow(/başka bir yerde/);
+    expect(
+      refusal(() => service.variants.setSalePrice(variantId, p(-1))).fields
+    ).toEqual([{ field: "salePrice", message: "Fiyat eksi olamaz." }]);
+  });
+});
+
 describe("barcodes.generateInternal", () => {
   it("skips a code a barcode typed by hand already holds", () => {
     const { service } = openService();

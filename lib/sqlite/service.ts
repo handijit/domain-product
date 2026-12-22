@@ -31,6 +31,7 @@ type ProductService = {
     readonly get: LookupsPart["getVariant"];
     /** A goods receipt's last purchase price left on the card (before VAT, per base unit). */
     readonly setPurchasePrice: LookupsPart["setPurchasePrice"];
+    readonly setSalePrice: LookupsPart["setSalePrice"];
     /** The live variants of a card, in its order. */
     readonly list: LookupsPart["listVariants"];
     /** Variants for a line picker, best match first. */
@@ -129,6 +130,7 @@ const createProductService = (
     variants: Object.freeze({
       get: lookups.getVariant,
       setPurchasePrice: lookups.setPurchasePrice,
+      setSalePrice: lookups.setSalePrice,
       list: lookups.listVariants,
       pick: lookups.pick,
     }),
