@@ -45,6 +45,8 @@ type PriceListsPart = {
   readonly save: (input: PriceListInput) => PriceListId;
   /** Removes a list with its lines. */
   readonly remove: (priceListId: PriceListId) => void;
+  /** Brings a removed list back with the lines that went with it, while its name is free. */
+  readonly restore: (priceListId: PriceListId) => void;
   /**
    * A list's live lines on live products, by product (Turkish order of the name), least quantity
    * and first day; optionally one product's.
@@ -260,12 +262,35 @@ const createPriceLists = (x: Internals): PriceListsPart => {
     x.data.transaction(() => {
       const row = stores.priceList.get(priceListId);
       if (row === undefined) return x.fail("NOT_FOUND", t.notFound);
+      // The list first: what goes after it went with it, and comes back with it.
+      stores.priceList.remove(priceListId, row.version as number);
       for (const line of stores.priceListLine.list({
         where: "price_list_id = ?",
         params: [priceListId],
       }))
         stores.priceListLine.remove(line.id as string, line.version as number);
-      stores.priceList.remove(priceListId, row.version as number);
+    });
+
+  const restore = (priceListId: PriceListId): void =>
+    x.data.transaction(() => {
+      const row = stores.priceList.get(priceListId, { deleted: true });
+      if (row === undefined) return x.fail("NOT_FOUND", t.notFound);
+      if (row.deleted_at === null) return;
+      if (
+        x.get(
+          "SELECT 1 AS taken FROM product_price_list WHERE name_key = ? AND deleted_at IS NULL",
+          row.name_key as string
+        ) !== undefined
+      )
+        x.fail("CONFLICT", t.nameTaken, "name");
+      stores.priceList.restore(priceListId, row.version as number);
+      // The file's clock gives each write a later instant.
+      for (const line of stores.priceListLine.list({
+        deleted: "only",
+        where: "price_list_id = ? AND deleted_at > ?",
+        params: [priceListId, row.deleted_at as string],
+      }))
+        stores.priceListLine.restore(line.id as string, line.version as number);
     });
 
   // ------------------------------------------------------------------------------ lines ---
@@ -488,6 +513,7 @@ const createPriceLists = (x: Internals): PriceListsPart => {
     get,
     save,
     remove,
+    restore,
     lines,
     saveLine,
     removeLine,

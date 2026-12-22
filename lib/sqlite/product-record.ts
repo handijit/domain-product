@@ -65,6 +65,10 @@ type ProductRecord = {
     readonly id: string;
     readonly version: number;
   }) => void;
+  readonly restore: (item: {
+    readonly id: string;
+    readonly version: number;
+  }) => ProductRecordRow;
   readonly undoInsert: (item: {
     readonly id: string;
     readonly version: number;
@@ -100,6 +104,8 @@ type ProductRecordExtra = {
    * still stays when a hook refuses its removal.
    */
   readonly undoInsert?: (productId: ProductId) => void;
+  /** Brings back what the engine keeps beside a card, after the card came. */
+  readonly restore?: (productId: ProductId) => void;
   /**
    * The cards the engine's own filters leave (below the critical level), as ids; null when none
    * of them is on.
@@ -524,10 +530,31 @@ const productRecord = (
     });
   };
 
+  const restore = ({
+    id,
+    version,
+  }: {
+    readonly id: string;
+    readonly version: number;
+  }): ProductRecordRow =>
+    context.transaction(() => {
+      const kept = context.db
+        .prepare("SELECT version, deleted_at FROM product_product WHERE id = ?")
+        .get(id) as { version: number; deleted_at: string | null } | undefined;
+      if (kept !== undefined && kept.version !== version)
+        refuse("CONFLICT", texts.changed, "versionConflict");
+      const [skipped] = service.products.restore([id as ProductId]).skipped;
+      if (skipped !== undefined)
+        refuse(skipped.code, skipped.reason, "productNotRestored");
+      extra.restore?.(id as ProductId);
+      return get(id) as ProductRecordRow;
+    });
+
   return Object.freeze({
     list,
     get,
     save,
+    restore,
     remove: (item) => {
       removeCard(item);
     },

@@ -67,6 +67,9 @@ const PRODUCT_TEXTS = {
     scalePluTaken: '{plu} terazi kodu "{name}" ürününde kayıtlı.',
     skuTaken: "{sku} stok kodu başka bir üründe kullanılıyor.",
     priceNegative: "Fiyat eksi olamaz.",
+    barcodeTaken: '{code} barkodu artık "{name}" ürününde kayıtlı.',
+    notRestorable:
+      "Bu ürün programın eski bir sürümünde silinmiş; geri getirilemez. Yeniden ekleyin.",
     baseUnitRepeated: "Ana birim ek birimlerde tekrar yazılamaz.",
     unitTwice: "Aynı birim iki kez eklenmiş.",
     unitMissing: "Birim bulunamadı; listeden yeniden seçin.",

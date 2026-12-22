@@ -123,6 +123,7 @@ const createProductService = (
       save: products.save,
       setStatus: products.setStatus,
       remove: products.remove,
+      restore: products.restore,
       nextCode: products.nextCode,
     }),
     variants: Object.freeze({
@@ -167,6 +168,7 @@ const createProductService = (
       get: priceLists.get,
       save: priceLists.save,
       remove: priceLists.remove,
+      restore: priceLists.restore,
       lines: priceLists.lines,
       saveLine: priceLists.saveLine,
       removeLine: priceLists.removeLine,

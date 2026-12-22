@@ -496,6 +496,13 @@ type ProductsPart = {
   readonly setStatus: (ids: readonly ProductId[], status: Status) => BulkResult;
   readonly remove: (ids: readonly ProductId[]) => BulkResult;
   /**
+   * Brings removed cards back with the variants, units, barcodes, codes, marks and supplier codes
+   * that went with them. A card whose code, a stock code, a PLU or a barcode is another card's by
+   * now is skipped with why. A group removed meanwhile leaves the card without one, and a unit
+   * removed meanwhile or a supplier's code given to another card stays away.
+   */
+  readonly restore: (ids: readonly ProductId[]) => BulkResult;
+  /**
    * The next free code of the file's own series (`U000001`), or of a given one: `P-000124` after
    * the highest `P-` number a card of the file has or had.
    */
@@ -1606,6 +1613,8 @@ const createProducts = (
           for (const item of rows)
             store.remove(item.id as string, item.version as number);
         };
+        // The card first: what goes after it went with it, and comes back with it.
+        stores.product.remove(productId, row.version as number);
         for (const variantId of variantIds) {
           removeAll(
             stores.barcode.list({
@@ -1633,9 +1642,160 @@ const createProducts = (
             store.list({ where: "product_id = ?", params: [productId] }),
             store
           );
-        stores.product.remove(productId, row.version as number);
         search.remove(productId);
         x.emit({ type: "product.product.removed", productId, variantIds });
+        done += 1;
+      }
+      return { done, skipped };
+    });
+
+  /** Why a removed card cannot come back; null when it can. */
+  const restoreRefusal = (
+    row: Row,
+    variants: readonly Row[],
+    barcodes: readonly Row[]
+  ): string | null => {
+    if (variants.length === 0) return t.notRestorable;
+    if (
+      x.get(
+        "SELECT 1 AS taken FROM product_product WHERE code_key = ? AND deleted_at IS NULL",
+        row.code_key as string
+      ) !== undefined
+    )
+      return t.codeTaken;
+    if (stores.unit.get(row.base_unit_id as string) === undefined)
+      return t.baseUnitMissing;
+    for (const variant of variants) {
+      if (
+        x.get(
+          "SELECT 1 AS taken FROM product_variant WHERE sku_key = ? AND deleted_at IS NULL",
+          variant.sku_key as string
+        ) !== undefined
+      )
+        return fillText(t.skuTaken, { sku: variant.sku as string });
+      const owner = x.get<{ name: string }>(
+        `SELECT p.name FROM product_variant v JOIN product_product p ON p.id = v.product_id
+         WHERE v.scale_plu = ? AND v.deleted_at IS NULL`,
+        variant.scale_plu as number | null
+      );
+      if (owner !== undefined)
+        return fillText(t.scalePluTaken, {
+          plu: variant.scale_plu as number,
+          name: owner.name,
+        });
+    }
+    for (const barcode of barcodes) {
+      const owner = x.get<{ name: string }>(
+        `SELECT p.name FROM product_barcode b JOIN product_variant v ON v.id = b.variant_id
+         JOIN product_product p ON p.id = v.product_id
+         WHERE b.code_key = ? AND b.deleted_at IS NULL`,
+        barcode.code_key as string
+      );
+      if (owner !== undefined)
+        return fillText(t.barcodeTaken, {
+          code: barcode.code as string,
+          name: owner.name,
+        });
+    }
+    return null;
+  };
+
+  const restore = (ids: readonly ProductId[]): BulkResult =>
+    x.data.transaction(() => {
+      const skipped: BulkResult["skipped"] = [];
+      let done = 0;
+      for (const productId of ids) {
+        const row = stores.product.get(productId, { deleted: true });
+        if (row === undefined) {
+          skipped.push({
+            id: productId,
+            code: "NOT_FOUND",
+            reason: t.notFound,
+          });
+          continue;
+        }
+        if (row.deleted_at === null) {
+          done += 1;
+          continue;
+        }
+        const at = row.deleted_at as string;
+        /** What went with the card: the file's clock gives each write a later instant. */
+        const gone = (
+          store: typeof stores.variant,
+          column: "product_id" | "variant_id",
+          owner: string
+        ): Row[] =>
+          store.list({
+            deleted: "only",
+            where: `${column} = ? AND deleted_at > ?`,
+            params: [owner, at],
+          });
+        const bring = (rows: readonly Row[], store: typeof stores.variant) => {
+          for (const item of rows)
+            store.restore(item.id as string, item.version as number);
+        };
+        const variants = gone(stores.variant, "product_id", productId);
+        const ofVariants = (store: typeof stores.variant): Row[] =>
+          variants.flatMap((variant) =>
+            gone(store, "variant_id", variant.id as string)
+          );
+        const barcodes = ofVariants(stores.barcode);
+        const reason = restoreRefusal(row, variants, barcodes);
+        if (reason !== null) {
+          skipped.push({ id: productId, code: "CONFLICT", reason });
+          continue;
+        }
+        const back = stores.product.restore(productId, row.version as number);
+        if (
+          back.group_id !== null &&
+          stores.group.get(back.group_id as string) === undefined
+        )
+          stores.product.update(productId, back.version as number, {
+            group_id: null,
+          });
+        bring(variants, stores.variant);
+        bring(
+          gone(stores.productUnit, "product_id", productId).filter(
+            (unit) => stores.unit.get(unit.unit_id as string) !== undefined
+          ),
+          stores.productUnit
+        );
+        bring(barcodes, stores.barcode);
+        for (const store of [
+          stores.productAxis,
+          stores.productCode,
+          stores.flag,
+        ])
+          bring(gone(store, "product_id", productId), store);
+        bring(
+          ofVariants(stores.supplierItem).filter(
+            (item) =>
+              x.get(
+                `SELECT 1 AS taken FROM product_supplier_item
+                 WHERE ifnull(supplier_id, '') = ifnull(?, '') AND kind = ? AND code_key = ?
+                   AND deleted_at IS NULL`,
+                item.supplier_id as string | null,
+                item.kind as string,
+                item.code_key as string
+              ) === undefined
+          ),
+          stores.supplierItem
+        );
+        search.index(productId);
+        const variantIds = variants.map((variant) => variant.id as VariantId);
+        for (const variantId of variantIds)
+          x.emit({
+            type: "product.variant.saved",
+            productId,
+            variantId,
+            isNew: false,
+          });
+        x.emit({
+          type: "product.product.saved",
+          productId,
+          isNew: false,
+          variantIds,
+        });
         done += 1;
       }
       return { done, skipped };
@@ -1701,6 +1861,7 @@ const createProducts = (
     save,
     setStatus,
     remove,
+    restore,
     nextCode,
     variantRows,
   };

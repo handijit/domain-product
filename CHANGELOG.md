@@ -6,6 +6,25 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.4.0] - 2026-12-22
+
+A removed card and a removed price list can be brought back.
+
+### Added
+
+- `products.restore(ids)`: the cards with the variants, units, barcodes, codes, marks and supplier
+  codes that went with them. A card whose code, a stock code, a PLU or a barcode is another card's
+  by now is skipped with a sentence saying which. A group removed meanwhile leaves the card without
+  one; a unit removed meanwhile and a supplier's code given to another card stay away.
+- `priceLists.restore(id)`: the list with the lines that went with it, while its name is free.
+- `productRecord`: `restore`, the channel engine-kit's list offers after a removal, and
+  `extra.restore` for what an engine keeps beside a card.
+
+### Changed
+
+- Removing a card or a price list writes the card or the list first and its parts after. One an
+  earlier version removed cannot be brought back whole and is refused with that sentence.
+
 ## [3.3.0] - 2026-12-22
 
 ### Added
