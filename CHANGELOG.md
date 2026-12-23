@@ -6,6 +6,13 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.6.0] - 2026-12-23
+
+### Added
+
+- `unitCodeOf(symbol)`: GİB's unit code of a card's unit for an e-document's line. The boxes, packets and
+  cartons GİB's list does not have are pieces (`C62`).
+
 ## [3.5.1] - 2026-12-22
 
 ### Changed

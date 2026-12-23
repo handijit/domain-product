@@ -48,6 +48,7 @@ const PURE_EXPORTS = [
   "readScaleLabel",
   "replaceFirstCode",
   "reviveProductError",
+  "unitCodeOf",
   "variantGrid",
   "variantKey",
   "variantLabel",

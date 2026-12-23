@@ -138,6 +138,7 @@ import type {
   VariantPick,
 } from "./types/model";
 
+import { unitCodeOf } from "./helpers/unit-code.helper";
 export {
   BARCODE_KINDS,
   BARCODE_RULE_MEASURES,
@@ -179,6 +180,7 @@ export {
   UNIT_KINDS,
   PRODUCT_TEXTS,
   ProductError,
+  unitCodeOf,
   variantGrid,
   variantKey,
   variantLabel,
