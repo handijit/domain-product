@@ -1,4 +1,4 @@
-import type { SqlConnection } from "@handijitcom/data/sqlite";
+import type { SqlConnection, SqlStatement } from "@handijitcom/data/sqlite";
 import type { Pct2 } from "@handijitcom/decimal";
 
 import type {
@@ -36,6 +36,7 @@ type VatSources = {
 type VatResolver = (card: VatCard, purpose: VatPurpose) => ProductVat;
 
 type GroupLayer = {
+  name: string;
   vat_rate: number | null;
   purchase_vat_rate: number | null;
   exemption_code: string | null;
@@ -49,7 +50,7 @@ const LAYERS_SQL = `WITH RECURSIVE up (id, depth) AS (
     SELECT ?, 1
     UNION ALL SELECT g.parent_id, up.depth + 1 FROM product_group g JOIN up ON up.id = g.id
       WHERE g.parent_id IS NOT NULL AND up.depth < ${String(MAX_DEPTH)})
-  SELECT g.vat_rate, g.purchase_vat_rate, g.exemption_code
+  SELECT g.name, g.vat_rate, g.purchase_vat_rate, g.exemption_code
   FROM up JOIN product_group g ON g.id = up.id AND g.deleted_at IS NULL ORDER BY up.depth`;
 
 /**
@@ -60,20 +61,25 @@ const createVatResolver = (
   db: SqlConnection,
   { companyRate, classRate }: VatSources
 ): VatResolver => {
+  // Kept once made: a list asks for each of its rows.
+  let layers: SqlStatement | null = null;
   const ofGroups = (
     groupId: GroupId | null,
     purpose: VatPurpose
-  ): { rate: Pct2; exemptionCode: string | null } | null => {
+  ): { rate: Pct2; name: string; exemptionCode: string | null } | null => {
     if (groupId === null) return null;
-    for (const layer of db
-      .prepare(LAYERS_SQL)
-      .all(groupId) as unknown as GroupLayer[]) {
+    layers ??= db.prepare(LAYERS_SQL);
+    for (const layer of layers.all(groupId) as GroupLayer[]) {
       const rate =
         purpose === "purchase"
           ? (layer.purchase_vat_rate ?? layer.vat_rate)
           : layer.vat_rate;
       if (rate !== null)
-        return { rate: rate as Pct2, exemptionCode: layer.exemption_code };
+        return {
+          rate: rate as Pct2,
+          name: layer.name,
+          exemptionCode: layer.exemption_code,
+        };
     }
     return null;
   };
@@ -83,15 +89,23 @@ const createVatResolver = (
     const vat = (
       rate: Pct2,
       source: ProductVat["source"],
-      reason: string | null = null
+      {
+        name = null,
+        reason = null,
+      }: { name?: string | null; reason?: string | null } = {}
     ): ProductVat => ({
       rate,
       source,
+      groupName: name,
       exemptionCode: rate === 0 ? (card.exemptionCode ?? reason) : null,
     });
     if (card.vatRate !== null) return vat(card.vatRate, "card");
     const group = ofGroups(card.groupId, purpose);
-    if (group !== null) return vat(group.rate, "group", group.exemptionCode);
+    if (group !== null)
+      return vat(group.rate, "group", {
+        name: group.name,
+        reason: group.exemptionCode,
+      });
     const byClass = classRate?.(
       { id: card.id, groupId: card.groupId },
       purpose

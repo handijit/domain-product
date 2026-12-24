@@ -403,8 +403,18 @@ describe("variants for documents", () => {
         tracking: "lot",
         expiryKind: "use_by",
         vat: {
-          sale: { rate: 2000, source: "company", exemptionCode: null },
-          purchase: { rate: 2000, source: "company", exemptionCode: null },
+          sale: {
+            rate: 2000,
+            source: "company",
+            groupName: null,
+            exemptionCode: null,
+          },
+          purchase: {
+            rate: 2000,
+            source: "company",
+            groupName: null,
+            exemptionCode: null,
+          },
         },
         status: "active",
         baseUnitId: unit("adet"),

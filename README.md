@@ -371,9 +371,10 @@ const service = createProductService(context, {
   companyRate: () => companyVatRate(settings), // null: the program has no VAT
 });
 service.groups.save({ id: null, parentId: null, name: "Ekmek", vatRate: 100 });
-service.vat.of(productId, "sale"); // { rate: 100, source: "group", exemptionCode: null }
+service.vat.of(productId, "sale"); // { rate: 100, source: "group", groupName: "Ekmek", exemptionCode: null }
 ```
 
+- `vatText(vat)` says it on a card: `%1, Ekmek grubundan`, `%20, Firma ayarından`.
 - 0 % is a rate; `null` is none. Test with `??` or `=== null`, never by truth.
 - A group's `purchaseVatRate` is taken when buying. `classRate` answers for cards the engine keeps
   apart without a group.

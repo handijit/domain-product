@@ -25,7 +25,7 @@ All notable changes to this package are documented here. The format follows
   group leaves its rate with its cards and sub-groups.
 - `ProductDetail.vat`, the record row's `vat`, `service.vat.of(productId, purpose)` and
   `service.vat.resolve(card, purpose)`: the rate, its source (`card`, `group`, `company`, `none`) and
-  the exemption reason of a 0 % one.
+  the exemption reason of a 0 % one, the group's name. `vatText(vat)` reads it: `%1, Gıda grubundan`.
 - `classRate`: the rate of cards an engine keeps outside the group tree (a restaurant's materials).
 - `dropInheritedVatRates(db, sources)`: run once in the engine's own migration, it empties the rate of
   the cards that would have the same one without it. A 20 % card in a 1 % group keeps its rate, and so

@@ -7,7 +7,7 @@ import { brotliCompressSync, gzipSync } from "node:zlib";
 // pure entry alone is about 7 kB) or a peer copied into the build.
 const BUDGETS = {
   // 3.2.0: scale labels, PLU and flags (index 9.56 kB, sqlite 40.56 kB).
-  "build/index.mjs": 10_000,
+  "build/index.mjs": 10_500,
   "build/sqlite.mjs": 46_000,
   "build/testing.mjs": 1_000,
 };

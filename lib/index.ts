@@ -141,6 +141,7 @@ import type {
 } from "./types/model";
 
 import { unitCodeOf } from "./helpers/unit-code.helper";
+import { vatText } from "./helpers/vat-text.helper";
 export {
   BARCODE_KINDS,
   BARCODE_RULE_MEASURES,
@@ -183,6 +184,7 @@ export {
   PRODUCT_TEXTS,
   ProductError,
   unitCodeOf,
+  vatText,
   variantGrid,
   variantKey,
   variantLabel,

@@ -52,6 +52,7 @@ const PURE_EXPORTS = [
   "variantGrid",
   "variantKey",
   "variantLabel",
+  "vatText",
 ] as const;
 
 const SQLITE_EXPORTS = [

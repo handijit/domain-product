@@ -73,6 +73,8 @@ type ProductVat = {
   rate: Pct2;
   /** `none`: the program has no VAT, and the rate is 0. */
   source: "card" | "group" | "company" | "none";
+  /** The group that gave it, by name (it may be one above the card's); null otherwise. */
+  groupName: string | null;
   /** GİB's exemption reason code, only with a 0 % rate. */
   exemptionCode: string | null;
 };

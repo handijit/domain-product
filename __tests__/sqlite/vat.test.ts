@@ -7,6 +7,7 @@ import {
 } from "@handijitcom/data/sqlite";
 import { describe, expect, it } from "vitest";
 
+import { vatText } from "../../lib";
 import type { GroupId, ProductId } from "../../lib";
 import {
   createProductService,
@@ -45,14 +46,22 @@ describe("the rate a card's new line takes", () => {
     expect(read(own)).toEqual({
       rate: 1000,
       source: "card",
+      groupName: null,
       exemptionCode: null,
     });
+    // The group that gives it is the one above the card's.
+    expect([ofGroup, free, own].map((id) => vatText(read(id)!))).toEqual([
+      "%1, Gıda grubundan",
+      "%20, Firma ayarından",
+      "%10, bu karta özel",
+    ]);
     expect(read(ofGroup)).toMatchObject({ rate: 100, source: "group" });
     expect(read(free)).toMatchObject({ rate: 2000, source: "company" });
     // 0 is a rate, not "none".
     expect(read(zero)).toEqual({
       rate: 0,
       source: "card",
+      groupName: null,
       exemptionCode: "351",
     });
 
@@ -77,6 +86,7 @@ describe("the rate a card's new line takes", () => {
     expect(service.vat.of(bar, "sale")).toEqual({
       rate: 0,
       source: "group",
+      groupName: "Külçe",
       exemptionCode: "230",
     });
     expect(service.vat.of(bar, "purchase")?.rate).toBe(0);
@@ -104,12 +114,15 @@ describe("the rate a card's new line takes", () => {
       source: "group",
     });
     expect(service.vat.of(id, "sale")?.rate).toBe(1000);
+    expect(vatText(service.vat.of(id, "purchase")!)).toBe("%1, grubundan");
 
     const without = openService({ companyRate: () => null }).service;
     const free = without.products.save(productInput("A"));
+    expect(vatText(without.vat.of(free, "sale")!)).toBe("");
     expect(without.vat.of(free, "sale")).toEqual({
       rate: 0,
       source: "none",
+      groupName: null,
       exemptionCode: null,
     });
   });
