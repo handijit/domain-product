@@ -32,7 +32,7 @@ migrateDataTables(db);
 migrateProductSchema(db);
 const log = createEventLog();
 const context = createDataContext(db);
-const urun = createProductService(context, { onEvent: log.onEvent });
+const urun = createProductService(context, { companyRate: () => 2000, onEvent: log.onEvent });
 const id = urun.products.save(productInput("U000001", { name: "Işıklı Kalem", barcode: "8690000000012" }));
 let refused;
 try {
@@ -72,7 +72,7 @@ if (combinations(["a"], { a: ["x", "y"] }, []).length !== 2 || new ProductError(
 const db = new DatabaseSync(":memory:");
 migrateDataTables(db);
 if (migrateProductSchema(db).to !== PRODUCT_SCHEMA_VERSION) throw new Error("CJS: the sqlite entry is broken");
-const urun = createProductService(createDataContext(db));
+const urun = createProductService(createDataContext(db), { companyRate: () => null });
 const id = urun.products.save(productInput("K1"));
 if (urun.products.list().rows[0].id !== id || urun.units.list().length !== 17)
   throw new Error("CJS: the sqlite and testing entries are broken");
