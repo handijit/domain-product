@@ -33,7 +33,7 @@ const FTS = "product_product_fts";
 const EXACT_SQL = `SELECT v.product_id AS id FROM product_barcode b JOIN product_variant v ON v.id = b.variant_id
     WHERE b.code_key = ?1 AND b.deleted_at IS NULL AND v.deleted_at IS NULL
   UNION ALL SELECT product_id FROM product_variant WHERE sku_key = ?1 AND deleted_at IS NULL
-  UNION ALL SELECT id FROM product_product WHERE code_key = ?1`;
+  UNION ALL SELECT id FROM product_product WHERE code_key = ?1 AND deleted_at IS NULL`;
 
 const createProductSearch = (x: Internals): ProductSearch => {
   const fts = createSearchIndex(x, FTS);

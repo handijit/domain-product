@@ -31,6 +31,10 @@ All notable changes to this package are documented here. The format follows
   the cards that would have the same one without it. A 20 % card in a 1 % group keeps its rate, and so
   does a card with an exemption reason.
 
+### Fixed
+
+- A search reads the product codes from their index: it read every card for an exact code.
+
 ## [3.6.0] - 2026-12-23
 
 ### Added
