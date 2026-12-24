@@ -139,9 +139,8 @@ pre-accounting engine's invoice lines, a cafeteria, a service desk's parts. Quan
 movements, lots, serials, shelves, reservations and counts are `@handijitcom/domain-stock`'s. Price
 lists and a line's price (account, list, day, least quantity) are here too; the tax
 calculation itself is `@handijitcom/domain-tax`'s (the card's `otv` is its `OtvInput`, a resolved
-price's `discountRates` its line discounts); rule-based tariffs are `domain-pricing`'s (catalog
-Ç48); sets and menus are a next version (Ç70). The screens of the card live in the engine for now (stock
-extraction SÇ2) and move to a `/react` entry here in the next step.
+price's `discountRates` its line discounts); rule-based tariffs are `domain-pricing`'s. It has no
+sets and no menus. The screens of the card are the engine's.
 
 ## Tables
 
