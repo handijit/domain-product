@@ -361,6 +361,27 @@ const scan = service.barcodes.resolve("2700007012352");
 - A rule has `@handijitcom/print`'s `VariableMeasureRule` fields (`kind` is `measure`), for printing.
   A GS1 code is `@handijitcom/print`'s `parseGs1`; look its GTIN up with `lookup`.
 
+### The VAT rate
+
+A card says its rate only when it differs. A new line takes the card's, else its nearest group's
+that gives one, else the company's; the line then keeps its own.
+
+```ts
+const service = createProductService(context, {
+  companyRate: () => companyVatRate(settings), // null: the program has no VAT
+});
+service.groups.save({ id: null, parentId: null, name: "Ekmek", vatRate: 100 });
+service.vat.of(productId, "sale"); // { rate: 100, source: "group", exemptionCode: null }
+```
+
+- 0 % is a rate; `null` is none. Test with `??` or `=== null`, never by truth.
+- A group's `purchaseVatRate` is taken when buying. `classRate` answers for cards the engine keeps
+  apart without a group.
+- A list the engine queries itself passes its rows' `id`, `groupId`, `vatRate` and `exemptionCode` to
+  `service.vat.resolve(card, purpose)`; `product_product.vat_rate` alone may be NULL.
+- `dropInheritedVatRates(db, { companyRate })` empties, once, the rates that say nothing. Call it in
+  the engine's migration after the groups have their rates.
+
 ### Marks on a card
 
 `flags` names what a program marks cards with: `createProductService(context, { flags: ["alcohol",

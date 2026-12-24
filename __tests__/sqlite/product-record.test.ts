@@ -63,7 +63,8 @@ describe("the product record over engine-kit's serviceRecordOps", () => {
     expect(oil).toMatchObject({
       unit: "adet",
       sale_price: null,
-      vat_rate: 2000,
+      vat_rate: null,
+      vat: { sale: { rate: 2000, source: "company" } },
       brand: null,
       barcode: null,
       description: null,

@@ -8,7 +8,7 @@ import { brotliCompressSync, gzipSync } from "node:zlib";
 const BUDGETS = {
   // 3.2.0: scale labels, PLU and flags (index 9.56 kB, sqlite 40.56 kB).
   "build/index.mjs": 10_000,
-  "build/sqlite.mjs": 43_000,
+  "build/sqlite.mjs": 46_000,
   "build/testing.mjs": 1_000,
 };
 const ENTRIES = ["index", "sqlite", "testing"];

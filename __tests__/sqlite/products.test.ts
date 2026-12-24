@@ -566,6 +566,7 @@ describe("products: events", () => {
     expect(saved).toHaveLength(1);
     expect(saved[0]).toMatchObject({ productId: id, isNew: true });
     const strict = createProductService(data, {
+      companyRate: () => pct(2000),
       onEvent: (event) => {
         if (event.type === "product.product.saved") throw new Error("hook");
       },

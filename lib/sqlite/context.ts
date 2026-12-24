@@ -24,9 +24,11 @@ import type {
 } from "@handijitcom/domain-product";
 
 import { PRODUCT_TABLES } from "./tables";
+import { createVatResolver } from "./vat";
+import type { VatResolver, VatSources } from "./vat";
 
-/** Options of `createProductService`. */
-type ProductServiceOptions = {
+/** Options of `createProductService`; `companyRate` is required, as every card may be without a rate. */
+type ProductServiceOptions = VatSources & {
   /**
    * Told of every write inside its transaction (`@handijitcom/engine-kit`'s `events.emit` fits):
    * the stock ledger refuses a removal or a change through `refuse`, and follows the card.
@@ -118,6 +120,8 @@ type Internals = {
     readonly priceList: Store;
     readonly priceListLine: Store;
   };
+  /** The rate a card's new line takes. */
+  readonly vat: VatResolver;
   readonly emit: (event: ProductEvent) => void;
   /** One row of a query, or undefined. */
   readonly get: <T>(sql: string, ...params: SqlValue[]) => T | undefined;
@@ -152,6 +156,13 @@ const makeInternals = (
   data: DataContext,
   options: ProductServiceOptions
 ): Internals => {
+  if (
+    typeof (options as Partial<ProductServiceOptions>).companyRate !==
+    "function"
+  )
+    throw new TypeError(
+      "createProductService: companyRate is required: () => the company's VAT rate, null for a program without VAT"
+    );
   const texts = mergeProductTexts(options.texts);
   const { db } = data;
   const store = (table: keyof typeof PRODUCT_TABLES): Store =>
@@ -202,6 +213,7 @@ const makeInternals = (
       priceList: store("priceList"),
       priceListLine: store("priceListLine"),
     },
+    vat: createVatResolver(db, options),
     emit: (event) => options.onEvent?.(event),
     get: <T>(sql: string, ...params: SqlValue[]) =>
       db.prepare(sql).get(...params) as T | undefined,
@@ -230,6 +242,33 @@ const makeInternals = (
     },
   };
 };
+
+/** A code of `digits` digits, null for none (null or blank), false for any other text. */
+const codeOf = (
+  value: unknown,
+  digits: number,
+  what: string
+): string | null | false | undefined => {
+  if (value === undefined) return undefined;
+  if (value === null) return null;
+  if (typeof value !== "string")
+    throw new TypeError(`${what} must be a string`);
+  const code = value.trim();
+  if (code === "") return null;
+  return new RegExp(`^\\d{${String(digits)}}$`).test(code) ? code : false;
+};
+
+/** A `Pct2` from 0 to %100, null, or false; undefined when left out. */
+const rateOf = (value: unknown): number | null | false | undefined =>
+  value === undefined
+    ? undefined
+    : value === null
+      ? null
+      : Number.isSafeInteger(value) &&
+          (value as number) >= 0 &&
+          (value as number) <= 10_000
+        ? (value as number)
+        : false;
 
 /** SQLite's 0 and 1 as a boolean. */
 const bool = (value: unknown): boolean => value === 1;
@@ -262,5 +301,5 @@ const parseValues = (json: string): Record<string, string> => {
   );
 };
 
-export { bool, isJsonObject, makeInternals, parseValues };
+export { bool, codeOf, rateOf, isJsonObject, makeInternals, parseValues };
 export type { Internals, ProductServiceOptions };

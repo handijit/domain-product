@@ -134,6 +134,7 @@ describe("2.0.1", () => {
     const service = createProductService(
       createDataContext(openDb(), { now: () => (time += 1) }),
       {
+        companyRate: () => 2000 as never,
         onEvent: (event) => {
           if (refuse && event.type === "product.product.saved") {
             refuse = false;

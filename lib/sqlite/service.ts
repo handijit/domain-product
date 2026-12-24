@@ -1,6 +1,10 @@
 import type { DataContext } from "@handijitcom/data/sqlite";
 
-import type { ProductId } from "@handijitcom/domain-product";
+import type {
+  ProductId,
+  ProductVat,
+  VatPurpose,
+} from "@handijitcom/domain-product";
 
 import { createAxes, createGroups, createUnits } from "./catalog";
 import type { AxesPart, GroupsPart, UnitsPart } from "./catalog";
@@ -19,6 +23,7 @@ import type { ProductsPart } from "./products";
 import { createProductSearch } from "./search";
 import { createSubjectMover } from "./subject-move";
 import type { SubjectMover } from "./subject-move";
+import type { VatResolver } from "./vat";
 
 /** The product card's service face (`createProductService`). */
 type ProductService = {
@@ -69,6 +74,15 @@ type ProductService = {
   };
   /** Price lists, their lines, and a line's price (`catalog.priceList`, `catalog.resolvePrice`). */
   readonly priceLists: PriceListsPart;
+  readonly vat: {
+    /** The rate a new line of a live card takes and its source; null when the card is gone. */
+    readonly of: (
+      productId: ProductId,
+      purpose: VatPurpose
+    ) => ProductVat | null;
+    /** The same over a card the engine read itself (its own list query). */
+    readonly resolve: VatResolver;
+  };
   readonly search: {
     /** The products a query finds, best first; null when nothing is searchable. */
     readonly products: (query: string, limit?: number) => ProductId[] | null;
@@ -85,7 +99,7 @@ type ProductService = {
  */
 const createProductService = (
   context: DataContext,
-  options: ProductServiceOptions = {}
+  options: ProductServiceOptions
 ): ProductService & SubjectMover => {
   const x = makeInternals(context, options);
   const search = createProductSearch(x);
@@ -175,6 +189,11 @@ const createProductService = (
       saveLine: priceLists.saveLine,
       removeLine: priceLists.removeLine,
       resolve: priceLists.resolve,
+    }),
+    vat: Object.freeze({
+      of: (productId: ProductId, purpose: VatPurpose) =>
+        products.get(productId)?.vat[purpose] ?? null,
+      resolve: x.vat,
     }),
     search: Object.freeze({
       products: search.match,

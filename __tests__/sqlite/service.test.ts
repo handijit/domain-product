@@ -18,7 +18,7 @@ import {
   PRODUCT_SCHEMA_STEPS,
 } from "../../lib/sqlite";
 import { productInput } from "../../lib/testing";
-import { openService, p, q, unit } from "../support/db";
+import { openService, p, pct, q, unit } from "../support/db";
 
 // The service's paths the ported 1.x tests leave out: the group tree and moves, the card's axes,
 // variants and units changing under supplier items, a purchase price left by a goods receipt,
@@ -250,7 +250,8 @@ describe("a card whose axes, variants and units change", () => {
       codes: [],
       units: [],
       axisIds: [],
-      vatRate: 2000,
+      vatRate: null,
+      vat: { sale: { rate: 2000, source: "company" } },
       currency: "TRY",
       trackStock: true,
     });
@@ -405,7 +406,9 @@ describe("migrateProductSchema", () => {
     expect(calls).toEqual(["begin"]);
     expect(productSchemaVersion(db)).toBe(PRODUCT_SCHEMA_VERSION);
     expect(
-      createProductService(createDataContext(db)).units.list()
+      createProductService(createDataContext(db), {
+        companyRate: () => pct(2000),
+      }).units.list()
     ).toHaveLength(17);
   });
 
@@ -454,8 +457,9 @@ describe("migrateProductSchema", () => {
     // The later steps keep them too; the service reads a file of its own version.
     migrateProductSchema(db);
     expect(
-      createProductService(createDataContext(db)).products.get(id as never)
-        ?.customJson
+      createProductService(createDataContext(db), {
+        companyRate: () => pct(2000),
+      }).products.get(id as never)?.customJson
     ).toBe('{"renk":"mavi"}');
   });
 });

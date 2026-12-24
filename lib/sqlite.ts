@@ -35,10 +35,13 @@ import {
 import { createProductService } from "./sqlite/service";
 import type { ProductService } from "./sqlite/service";
 import { PRODUCT_TABLES } from "./sqlite/tables";
+import { dropInheritedVatRates } from "./sqlite/vat";
+import type { VatCard, VatResolver, VatSources } from "./sqlite/vat";
 
 export {
   PRODUCT_MODULE,
   createProductService,
+  dropInheritedVatRates,
   fixedId,
   migrateProductSchema,
   productRecord,
@@ -67,5 +70,8 @@ export type {
   ProductService,
   ProductServiceOptions,
   VariantInfo,
+  VatCard,
+  VatResolver,
+  VatSources,
 };
 export type { SubjectMove, SubjectMover } from "./sqlite/subject-move";

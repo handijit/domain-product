@@ -39,6 +39,9 @@ const group = defineTable({
     name_sort: { type: "text" },
     code: { type: "text", nullable: true, specName: "grup_kodu" },
     sort: { type: "integer" },
+    vat_rate: { type: "integer", nullable: true, scale: "pct2" },
+    purchase_vat_rate: { type: "integer", nullable: true, scale: "pct2" },
+    exemption_code: { type: "text", nullable: true },
   },
   description: "A node of the product group tree; never a cycle.",
 });
@@ -103,7 +106,12 @@ const product = defineTable({
     issue_rule: { type: "text", specName: "cikis_kurali" },
     serial_format: { type: "text", specName: "seri_bicimi" },
     has_variants: { type: "boolean", specName: "secenekli" },
-    vat_rate: { type: "integer", scale: "pct2", specName: "kdv_orani" },
+    vat_rate: {
+      type: "integer",
+      nullable: true,
+      scale: "pct2",
+      specName: "kdv_orani",
+    },
     vat_inclusive: { type: "boolean", specName: "kdv_dahil" },
     currency: { type: "text", specName: "para_birimi" },
     track_stock: { type: "boolean", specName: "stok_takibi" },

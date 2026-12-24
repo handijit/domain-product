@@ -9,7 +9,7 @@ type ProductInputOptions = Partial<Omit<ProductInput, "code">> & {
 
 /**
  * A product card for a test: "Ürün <code>",
- * in Adet, one variant whose stock code is the code (key `default`), %20 VAT. Any field may be
+ * in Adet, one variant whose stock code is the code (key `default`), no VAT rate of its own. Any field may be
  * replaced; `barcode` adds one base-unit barcode to the single variant.
  */
 const productInput = (

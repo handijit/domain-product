@@ -136,6 +136,8 @@ import type {
   UnitKind,
   Variant,
   VariantPick,
+  ProductVat,
+  VatPurpose,
 } from "./types/model";
 
 import { unitCodeOf } from "./helpers/unit-code.helper";
@@ -247,6 +249,8 @@ export type {
   ProductUnit,
   ProductUnitId,
   ProductUnitInput,
+  ProductVat,
+  VatPurpose,
   Refuse,
   SeedAxis,
   SerialFormat,

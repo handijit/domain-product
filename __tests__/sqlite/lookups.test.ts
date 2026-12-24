@@ -402,7 +402,10 @@ describe("variants for documents", () => {
         name: "Ürün V",
         tracking: "lot",
         expiryKind: "use_by",
-        vatRate: 2000,
+        vat: {
+          sale: { rate: 2000, source: "company", exemptionCode: null },
+          purchase: { rate: 2000, source: "company", exemptionCode: null },
+        },
         status: "active",
         baseUnitId: unit("adet"),
       },

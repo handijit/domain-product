@@ -347,7 +347,11 @@ const PRODUCT_TABLE_STEP_3_SQL = (
  * triggers (another package's too) are made again from their SQL; the search index is untouched.
  * A reference with an `ON DELETE` action would act on the drop: such a file is refused.
  */
-const rebuildProductTable: ModuleStep = (db) => {
+const rebuildProductTable = (
+  db: SqlConnection,
+  step: number,
+  tableSql: string
+): void => {
   const acting = db
     .prepare(
       `SELECT m.name AS child FROM sqlite_schema m, pragma_foreign_key_list(m.name) f
@@ -356,7 +360,7 @@ const rebuildProductTable: ModuleStep = (db) => {
     .all() as { child: string }[];
   if (acting.length > 0)
     throw new Error(
-      `product schema step 3: ${acting.map((row) => row.child).join(", ")} references product_product with an ON DELETE action; the table cannot be rebuilt under it`
+      `product schema step ${String(step)}: ${acting.map((row) => row.child).join(", ")} references product_product with an ON DELETE action; the table cannot be rebuilt under it`
     );
   const kept = db
     .prepare(
@@ -380,7 +384,7 @@ const rebuildProductTable: ModuleStep = (db) => {
     db.exec(`
 CREATE TEMP TABLE product_product_rebuild AS SELECT rowid AS rebuild_rowid, ${columns} FROM main.product_product;
 DROP TABLE main.product_product;
-${PRODUCT_TABLE_STEP_3_SQL};
+${tableSql};
 INSERT INTO main.product_product (rowid, ${columns}) SELECT rebuild_rowid, ${columns} FROM temp.product_product_rebuild;
 DROP TABLE temp.product_product_rebuild;
 `);
@@ -443,13 +447,50 @@ const PRODUCT_STEP_6_SQL = `
 CREATE INDEX product_product_code_length_idx ON product_product (LENGTH(code_key), code_key);
 `;
 
+const VAT_RATE_REQUIRED =
+  /vat_rate INTEGER NOT NULL DEFAULT 2000 CHECK \([^)]*\)/;
+
+/**
+ * Step 7 (4.0.0): a card's VAT rate may be empty (the group's, else the company's, is taken), and
+ * a group has a rate, another for buying, and a reason for 0 %. Every card keeps the rate it has;
+ * `dropInheritedVatRates` empties the ones that say nothing, when the engine asks. The table is
+ * made again from its own text, so the columns of the later steps are there too.
+ */
+const freeVatRate: ModuleStep = (db) => {
+  const { sql } = db
+    .prepare(
+      "SELECT sql FROM sqlite_schema WHERE type = 'table' AND name = 'product_product'"
+    )
+    .get() as { sql: string };
+  if (!VAT_RATE_REQUIRED.test(sql))
+    throw new Error(
+      "product schema step 7: product_product's vat_rate is not as step 1 made it"
+    );
+  rebuildProductTable(
+    db,
+    7,
+    sql.replace(
+      VAT_RATE_REQUIRED,
+      "vat_rate INTEGER CHECK (vat_rate IS NULL OR vat_rate BETWEEN 0 AND 10000)"
+    )
+  );
+  db.exec(`
+ALTER TABLE product_group ADD COLUMN vat_rate INTEGER
+  CHECK (vat_rate IS NULL OR vat_rate BETWEEN 0 AND 10000);
+ALTER TABLE product_group ADD COLUMN purchase_vat_rate INTEGER
+  CHECK (purchase_vat_rate IS NULL OR purchase_vat_rate BETWEEN 0 AND 10000);
+ALTER TABLE product_group ADD COLUMN exemption_code TEXT;
+`);
+};
+
 /**
  * Every step, in order: step `n` takes the tables from version `n - 1` to `n`. Step 1 is the
  * tables and the shipped rows of 1.0.0 (no file was made before it); step 2 renames the custom
  * field columns; step 3 rebuilds the card's table for `labor`, `support_days` and `quality_class`;
  * step 4 adds `work_type`, `work_hours` and the card's parts (`product_component`); step 5 adds
  * `scale_plu`, the flags (`product_flag`) and the scale label rules (`product_barcode_rule`);
- * step 6 the index the next code of a prefix is read from.
+ * step 6 the index the next code of a prefix is read from; step 7 lets a card be without a VAT
+ * rate and gives a group one.
  */
 const PRODUCT_SCHEMA_STEPS: readonly ModuleStep[] = [
   (db: SqlConnection): void => {
@@ -459,7 +500,9 @@ const PRODUCT_SCHEMA_STEPS: readonly ModuleStep[] = [
   (db: SqlConnection): void => {
     db.exec(RENAME_CUSTOM_COLUMNS_SQL);
   },
-  rebuildProductTable,
+  (db: SqlConnection): void => {
+    rebuildProductTable(db, 3, PRODUCT_TABLE_STEP_3_SQL);
+  },
   (db: SqlConnection): void => {
     db.exec(PRODUCT_STEP_4_SQL);
   },
@@ -469,6 +512,7 @@ const PRODUCT_SCHEMA_STEPS: readonly ModuleStep[] = [
   (db: SqlConnection): void => {
     db.exec(PRODUCT_STEP_6_SQL);
   },
+  freeVatRate,
 ];
 
 /** The version this package's service expects. */

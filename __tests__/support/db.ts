@@ -51,7 +51,7 @@ type TestService = {
  * every event recorded (and refused where a test says so) by an event log.
  */
 const openService = (
-  options: Omit<ProductServiceOptions, "onEvent"> = {},
+  options: Partial<Omit<ProductServiceOptions, "onEvent">> = {},
   { path, db: given }: { path?: string; db?: DatabaseSync } = {}
 ): TestService => {
   const db = given ?? openDb(path);
@@ -59,6 +59,7 @@ const openService = (
   const data = createDataContext(db, { now: () => (time += 1) });
   const log = createEventLog();
   const service = createProductService(data, {
+    companyRate: () => asPct2(2000),
     ...options,
     onEvent: log.onEvent,
   });

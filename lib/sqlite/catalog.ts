@@ -1,6 +1,7 @@
 import { buildTree, uniqueKey } from "@handijitcom/data";
 import type { TreeNode } from "@handijitcom/data";
 import { createTree } from "@handijitcom/data/sqlite";
+import type { Pct2 } from "@handijitcom/decimal";
 import { sortKeyTr } from "@handijitcom/tr";
 
 import {
@@ -28,7 +29,7 @@ import type {
   VariantId,
 } from "@handijitcom/domain-product";
 
-import { bool, parseValues } from "./context";
+import { bool, codeOf, parseValues, rateOf } from "./context";
 import type { Internals } from "./context";
 import type { ProductSearch } from "./search";
 
@@ -164,6 +165,9 @@ type GroupRow = {
   parent_id: string | null;
   name: string;
   code: string | null;
+  vat_rate: number | null;
+  purchase_vat_rate: number | null;
+  exemption_code: string | null;
   product_count: number;
 };
 
@@ -205,7 +209,7 @@ const createGroups = (x: Internals): GroupsPart => {
 
   const rows = (): GroupRow[] =>
     x.all<GroupRow>(
-      `SELECT g.id, g.version, g.parent_id, g.name, g.code,
+      `SELECT g.id, g.version, g.parent_id, g.name, g.code, g.vat_rate, g.purchase_vat_rate, g.exemption_code,
               (SELECT COUNT(*) FROM product_product p WHERE p.group_id = g.id AND p.deleted_at IS NULL) AS product_count
        FROM product_group g WHERE g.deleted_at IS NULL ORDER BY g.name_sort, g.id`
     );
@@ -230,6 +234,9 @@ const createGroups = (x: Internals): GroupsPart => {
       parentId: row.parent_id,
       name: row.name,
       code: row.code,
+      vatRate: row.vat_rate as Pct2 | null,
+      purchaseVatRate: row.purchase_vat_rate as Pct2 | null,
+      exemptionCode: row.exemption_code,
       path: pathOf(row),
       productCount: row.product_count,
     }));
@@ -270,11 +277,26 @@ const createGroups = (x: Internals): GroupsPart => {
           ? null
           : text(input.code, "groups.save", "code") || null;
       checkParent(input.id, input.parentId);
+      const vatRate = rateOf(input.vatRate);
+      const purchaseVatRate = rateOf(input.purchaseVatRate);
+      const exemptionCode = codeOf(input.exemptionCode, 3, "exemptionCode");
+      if (vatRate === false) x.fail("INVALID", t.vatInvalid, "vatRate");
+      if (purchaseVatRate === false)
+        x.fail("INVALID", t.vatInvalid, "purchaseVatRate");
+      if (exemptionCode === false)
+        x.fail("INVALID", t.exemptionInvalid, "exemptionCode");
       const values = {
         parent_id: input.parentId,
         name,
         name_sort: sortKeyTr(name),
         code,
+        ...(vatRate === undefined ? {} : { vat_rate: vatRate }),
+        ...(purchaseVatRate === undefined
+          ? {}
+          : { purchase_vat_rate: purchaseVatRate }),
+        ...(exemptionCode === undefined
+          ? {}
+          : { exemption_code: exemptionCode }),
       };
       if (input.id === null)
         return stores.group.insert({ ...values, sort: 0 }).id as GroupId;
@@ -298,7 +320,10 @@ const createGroups = (x: Internals): GroupsPart => {
       });
     });
 
-  /** Removes a group: its products and sub-groups move up one level, nothing is lost with it. */
+  /**
+   * Removes a group: its products and sub-groups move up one level, nothing is lost with it. The
+   * rate it gave stays with them: what had none of its own keeps selling at the same VAT.
+   */
   const remove = (groupId: GroupId): void =>
     x.data.transaction(() => {
       const group = stores.group.get(groupId);
@@ -315,6 +340,14 @@ const createGroups = (x: Internals): GroupsPart => {
       }))
         stores.product.update(product.id as string, product.version as number, {
           group_id: parent,
+          ...(product.vat_rate === null && group.vat_rate !== null
+            ? {
+                vat_rate: group.vat_rate as number,
+                exemption_code:
+                  product.exemption_code ??
+                  (group.vat_rate === 0 ? group.exemption_code : null),
+              }
+            : {}),
         });
       for (const child of stores.group.list({
         where: "parent_id = ?",
@@ -322,6 +355,14 @@ const createGroups = (x: Internals): GroupsPart => {
       }))
         stores.group.update(child.id as string, child.version as number, {
           parent_id: parent,
+          ...(child.vat_rate === null
+            ? {
+                vat_rate: group.vat_rate as number | null,
+                purchase_vat_rate:
+                  child.purchase_vat_rate ?? group.purchase_vat_rate,
+                exemption_code: child.exemption_code ?? group.exemption_code,
+              }
+            : {}),
         });
       stores.group.remove(groupId, group.version as number);
     });

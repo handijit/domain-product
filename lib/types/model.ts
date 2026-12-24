@@ -66,6 +66,16 @@ type Unit = {
   isSystem: boolean;
   usage: number;
 };
+/** What a rate is asked for: a group may give another one for buying. */
+type VatPurpose = "sale" | "purchase";
+/** The rate a new line of a card takes, and where it comes from. */
+type ProductVat = {
+  rate: Pct2;
+  /** `none`: the program has no VAT, and the rate is 0. */
+  source: "card" | "group" | "company" | "none";
+  /** GİB's exemption reason code, only with a 0 % rate. */
+  exemptionCode: string | null;
+};
 /** A group of the tree, with its path ("Kırtasiye › Kalem") and its own product count. */
 type Group = {
   id: GroupId;
@@ -73,6 +83,12 @@ type Group = {
   parentId: GroupId | null;
   name: string;
   code: string | null;
+  /** The rate of its cards that have none of their own (`Pct2`); null when the group gives none. */
+  vatRate: Pct2 | null;
+  /** Another rate for buying them; null when buying takes `vatRate`. */
+  purchaseVatRate: Pct2 | null;
+  /** GİB's exemption reason code of its 0 % rate (three digits). */
+  exemptionCode: string | null;
   path: string;
   productCount: number;
 };
@@ -178,7 +194,10 @@ type ProductDetail = {
   shelfLifeDays: number | null;
   issueRule: IssueRule;
   serialFormat: SerialFormat;
-  vatRate: Pct2;
+  /** The card's own rate; null when it takes its group's, else the company's. 0 is a rate. */
+  vatRate: Pct2 | null;
+  /** The rates a new line takes today, and where each comes from. */
+  vat: { sale: ProductVat; purchase: ProductVat };
   /**
    * Whether the card's sale and purchase prices include VAT (and ÖTV), as a document whose
    * prices include VAT takes them.
@@ -291,6 +310,7 @@ type LookupResult =
       expiryKind: ExpiryKind;
       purchasePrice: Price4 | null;
       salePrice: Price4 | null;
+      /** The rate a line of the asked purpose takes (a sale's when none is asked). */
       vatRate: Pct2;
     };
 /** How an EAN-13 of a scale is laid out: `prefix + itemDigits + valueDigits` is 12 digits. */
@@ -420,6 +440,8 @@ type BulkResult = {
 };
 
 export type {
+  ProductVat,
+  VatPurpose,
   ScaleLabel,
   ScanResult,
   Axis,

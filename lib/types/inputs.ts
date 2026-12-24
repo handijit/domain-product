@@ -46,6 +46,12 @@ type GroupInput = {
   parentId: GroupId | null;
   name: string;
   code?: string | null;
+  /** The rate its cards take when they have none; null for none. Left out, the group keeps its own. */
+  vatRate?: Pct2 | null;
+  /** Another rate for buying; null when buying takes `vatRate`. Left out, kept. */
+  purchaseVatRate?: Pct2 | null;
+  /** GİB's exemption reason code (three digits) of a 0 % rate; null for none. Left out, kept. */
+  exemptionCode?: string | null;
 };
 type AxisInput = {
   id: AxisId | null;
@@ -142,8 +148,11 @@ type ProductInput = {
   issueRule?: IssueRule;
   /** Only for a serial product; left out, a product keeps its own. */
   serialFormat?: SerialFormat;
-  /** `Pct2`: %20 is 2000. Default %20. */
-  vatRate?: Pct2;
+  /**
+   * The card's own rate (`Pct2`: %20 is 2000), only when it differs from its group's and the
+   * company's; null for none. Default none; left out, the card keeps its own.
+   */
+  vatRate?: Pct2 | null;
   /** Whether the prices include VAT (and ÖTV). Default false. */
   priceIncludesVat?: boolean;
   /** The ISO 4217 code of the card's prices; lower case is taken in upper case. Default `TRY`. */

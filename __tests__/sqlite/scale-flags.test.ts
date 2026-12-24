@@ -15,7 +15,7 @@ import {
   PRODUCT_SCHEMA_STEPS,
 } from "../../lib/sqlite";
 import { productInput } from "../../lib/testing";
-import { openService, p, q, unit } from "../support/db";
+import { openService, p, pct, q, unit } from "../support/db";
 
 // 3.2.0: a till's scale labels (rules, PLU), and the names a program marks cards with.
 
@@ -428,8 +428,10 @@ describe("schema step 5", () => {
     db.prepare(
       "INSERT INTO product_variant (id, version, created_at, updated_at, product_id, sku, sku_key) VALUES (?, 2, ?, ?, ?, 'A', 'a')"
     ).run("0193a3c4-7e21-7a3b-9c4d-0000000000c1", at, at, product);
-    expect(migrateProductSchema(db)).toEqual({ from: 4, to: 6 });
-    const service = createProductService(createDataContext(db));
+    expect(migrateProductSchema(db)).toEqual({ from: 4, to: 7 });
+    const service = createProductService(createDataContext(db), {
+      companyRate: () => pct(2000),
+    });
     const card = service.products.get(product as never)!;
     expect(card).toMatchObject({
       version: 3,

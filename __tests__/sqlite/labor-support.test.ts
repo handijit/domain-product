@@ -21,7 +21,7 @@ import {
   systemUnitId,
 } from "../../lib/sqlite";
 import { productInput } from "../../lib/testing";
-import { openService, p } from "../support/db";
+import { openService, p, pct } from "../support/db";
 
 // 2.2.0: the service engine's `catalog.product` card (engine-service-and-work-order §6): labour
 // beside the other kinds, the support period in days, the part quality class; and schema step 3,
@@ -229,7 +229,9 @@ CREATE TRIGGER stock_card_follow AFTER UPDATE OF version ON product_product
 BEGIN INSERT INTO stock_card_log VALUES (new.id, new.version); END;
 INSERT INTO stock_balance VALUES ('s1', '${P1}', '${V1}', 120000);
 `);
-  const service = createProductService(createDataContext(db));
+  const service = createProductService(createDataContext(db), {
+    companyRate: () => pct(2000),
+  });
   const list = service.priceLists.save({
     id: null,
     name: "Bayi",
@@ -274,8 +276,8 @@ describe("schema step 3 (2.2.0)", { timeout: 30_000 }, () => {
       })
     ).toEqual({ from: 2, to: 3 });
     expect(snapshot(db)).toEqual(before);
-    expect(migrateProductSchema(db)).toEqual({ from: 3, to: 6 });
-    expect(productSchemaVersion(db)).toBe(6);
+    expect(migrateProductSchema(db)).toEqual({ from: 3, to: 7 });
+    expect(productSchemaVersion(db)).toBe(7);
     expect(db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
     expect(db.prepare("PRAGMA defer_foreign_keys").get()).toEqual({
       defer_foreign_keys: 0,
@@ -316,7 +318,9 @@ describe("schema step 3 (2.2.0)", { timeout: 30_000 }, () => {
     ]);
 
     // The service reads the old rows, finds them, and writes labour and the new fields.
-    const service = createProductService(createDataContext(db));
+    const service = createProductService(createDataContext(db), {
+      companyRate: () => pct(2000),
+    });
     expect(service.products.get(P1 as never)).toMatchObject({
       version: 4,
       kind: "stock",
@@ -377,7 +381,7 @@ describe("schema step 3 (2.2.0)", { timeout: 30_000 }, () => {
     const db = openFile21();
     db.exec("BEGIN");
     db.exec("PRAGMA defer_foreign_keys = ON");
-    expect(migrateProductSchema(db)).toEqual({ from: 2, to: 6 });
+    expect(migrateProductSchema(db)).toEqual({ from: 2, to: 7 });
     expect(db.prepare("PRAGMA defer_foreign_keys").get()).toEqual({
       defer_foreign_keys: 1,
     });

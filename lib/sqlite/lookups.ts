@@ -1,7 +1,7 @@
 import { uniqueKey } from "@handijitcom/data";
 import type { SqlValue } from "@handijitcom/data/sqlite";
 import { mulDiv } from "@handijitcom/decimal";
-import type { Pct2, Price4, Qty4 } from "@handijitcom/decimal";
+import type { Price4, Qty4 } from "@handijitcom/decimal";
 
 import {
   BARCODE_KINDS,
@@ -16,12 +16,14 @@ import {
 import type {
   AccountId,
   ExpiryKind,
+  GroupId,
   LinkBarcodeInput,
   LookupResult,
   ProductCodeKind,
   ProductId,
   ProductKind,
   ProductUnitId,
+  ProductVat,
   Status,
   SupplierItemInput,
   SupplierItemKind,
@@ -36,6 +38,7 @@ import type {
 import type { Internals } from "./context";
 import { toVariant } from "./products";
 import type { ProductsPart } from "./products";
+import { vatOfRow } from "./vat";
 import type { ProductSearch } from "./search";
 
 /** The kinds a line picker leaves out, as an SQL list (`'service', 'labor'`). */
@@ -63,7 +66,8 @@ type VariantInfo = Variant & {
     baseUnitId: UnitId;
     tracking: TrackingKind;
     expiryKind: ExpiryKind;
-    vatRate: Pct2;
+    /** The rates a new line takes, and where each comes from. */
+    vat: { sale: ProductVat; purchase: ProductVat };
     status: Status;
   };
 };
@@ -168,12 +172,14 @@ const createLookups = (
       expiry_kind: ExpiryKind;
       purchase_price: number | null;
       sale_price: number | null;
-      vat_rate: number;
+      vat_rate: number | null;
+      group_id: GroupId | null;
+      exemption_code: string | null;
     }>(
       `SELECT b.matched_by, v.id AS variant_id, p.id AS product_id, p.code, p.name, v.label, v.sku,
               b.product_unit_id, pu_unit.symbol AS unit_symbol, pu.factor, bu.symbol AS base_symbol,
               bu.decimals AS base_decimals, p.kind, p.tracking, p.expiry_kind, v.purchase_price,
-              v.sale_price, p.vat_rate
+              v.sale_price, p.vat_rate, p.group_id, p.exemption_code
        FROM (${source}) b
        JOIN product_variant v ON v.id = b.variant_id AND v.deleted_at IS NULL
        JOIN product_product p ON p.id = v.product_id AND p.deleted_at IS NULL
@@ -213,7 +219,7 @@ const createLookups = (
       expiryKind: row.expiry_kind,
       purchasePrice: row.purchase_price as Price4 | null,
       salePrice: row.sale_price as Price4 | null,
-      vatRate: row.vat_rate as Pct2,
+      vatRate: vatOfRow(x.vat, row.product_id, row)[purpose ?? "sale"].rate,
     };
   };
 
@@ -532,12 +538,14 @@ const createLookups = (
       base_unit_id: string;
       tracking: TrackingKind;
       expiry_kind: ExpiryKind;
-      vat_rate: number;
+      vat_rate: number | null;
+      group_id: GroupId | null;
+      exemption_code: string | null;
       product_status: Status;
     }>(
       `SELECT v.id, v.version, v.product_id, v.sku, v.sku_key, v.label, v.axis_values, v.purchase_price,
               v.sale_price, v.scale_plu, v.status, p.code, p.name, p.kind, p.base_unit_id, p.tracking, p.expiry_kind,
-              p.vat_rate, p.status AS product_status
+              p.vat_rate, p.group_id, p.exemption_code, p.status AS product_status
        FROM product_variant v JOIN product_product p ON p.id = v.product_id
        WHERE v.id = ? AND v.deleted_at IS NULL AND p.deleted_at IS NULL`,
       variantId
@@ -553,7 +561,7 @@ const createLookups = (
         baseUnitId: row.base_unit_id,
         tracking: row.tracking,
         expiryKind: row.expiry_kind,
-        vatRate: row.vat_rate as Pct2,
+        vat: vatOfRow(x.vat, row.product_id, row),
         status: row.product_status,
       },
     };

@@ -49,9 +49,10 @@ import type {
   VariantId,
 } from "@handijitcom/domain-product";
 
-import { bool, isJsonObject, parseValues } from "./context";
+import { bool, codeOf, isJsonObject, parseValues, rateOf } from "./context";
 import type { Internals } from "./context";
 import type { ProductSearch } from "./search";
+import { vatOfRow } from "./vat";
 
 const oneOf = <T extends string>(
   list: readonly T[],
@@ -100,31 +101,6 @@ const currencyOf = (value: unknown): string | false | undefined => {
   return /^[A-Z]{3}$/.test(code) ? code : false;
 };
 
-/** A code of `digits` digits, null for none (null or blank), false for any other text. */
-const codeOf = (
-  value: unknown,
-  digits: number,
-  what: string
-): string | null | false | undefined => {
-  if (value === undefined) return undefined;
-  if (value === null) return null;
-  const code = str(value, what);
-  if (code === "") return null;
-  return new RegExp(`^\\d{${String(digits)}}$`).test(code) ? code : false;
-};
-
-/** A `Pct2` from 0 to %100, null, or false; undefined when left out. */
-const rateOf = (value: unknown): number | null | false | undefined =>
-  value === undefined
-    ? undefined
-    : value === null
-      ? null
-      : Number.isSafeInteger(value) &&
-          (value as number) >= 0 &&
-          (value as number) <= 10_000
-        ? (value as number)
-        : false;
-
 /** The ÖTV as the service checks it: each part false when it is wrong. */
 type NormalOtv =
   | { kind: "percent"; rate: number | false; code: string | null | false }
@@ -167,8 +143,8 @@ type Normal = {
   shelfLifeDays: number | null | false;
   issueRule: IssueRule;
   serialFormat: SerialFormat | undefined;
-  vatRate: number | false;
   // Left out (undefined): the card keeps its own.
+  vatRate: number | null | false | undefined;
   priceIncludesVat: boolean | undefined;
   currency: string | false | undefined;
   trackStock: boolean | undefined;
@@ -245,7 +221,6 @@ const normalize = (input: ProductInput, lists: Lists): Normal => {
     throw new TypeError("products.save: the input must be an object");
   if (!Array.isArray(input.variants))
     throw new TypeError("products.save: variants must be a list");
-  const vat = input.vatRate === undefined ? 2000 : input.vatRate;
   return {
     id: input.id,
     version: input.version,
@@ -268,8 +243,7 @@ const normalize = (input: ProductInput, lists: Lists): Normal => {
             "free",
             "serialFormat"
           ),
-    vatRate:
-      Number.isSafeInteger(vat) && vat >= 0 && vat <= 10_000 ? vat : false,
+    vatRate: rateOf(input.vatRate),
     priceIncludesVat: flag(input.priceIncludesVat, "priceIncludesVat"),
     currency: currencyOf(input.currency),
     trackStock: flag(input.trackStock, "trackStock"),
@@ -380,7 +354,7 @@ type ProductRow = {
   shelf_life_days: number | null;
   issue_rule: IssueRule;
   serial_format: SerialFormat;
-  vat_rate: number;
+  vat_rate: number | null;
   vat_inclusive: number;
   currency: string;
   track_stock: number;
@@ -624,7 +598,8 @@ const createProducts = (
       shelfLifeDays: row.shelf_life_days,
       issueRule: row.issue_rule,
       serialFormat: row.serial_format,
-      vatRate: row.vat_rate as Pct2,
+      vatRate: row.vat_rate as Pct2 | null,
+      vat: vatOfRow(x.vat, row.id as ProductId, row),
       priceIncludesVat: bool(row.vat_inclusive),
       currency: row.currency,
       trackStock: !isStockless(row.kind) && bool(row.track_stock),
@@ -1133,6 +1108,7 @@ const createProducts = (
     const keep = <T>(given: T | false | undefined, kept: T): T =>
       given === undefined ? kept : (given as T);
     return {
+      vat_rate: keep(card.vatRate, before?.vatRate ?? null),
       vat_inclusive: card.priceIncludesVat ?? before?.priceIncludesVat ?? false,
       currency: keep(card.currency, before?.currency ?? "TRY"),
       track_stock: trackStock,
@@ -1182,7 +1158,6 @@ const createProducts = (
       issue_rule: card.issueRule,
       serial_format: serialFormat,
       has_variants: card.variants.length > 1 || card.axisIds.length > 0,
-      vat_rate: card.vatRate as number,
       ...termsOf(card, before),
       weight_g: card.weightGrams as number | null,
       description: card.description,

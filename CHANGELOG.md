@@ -6,6 +6,31 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [4.0.0] - 2026-12-24
+
+### Changed
+
+- **A card's VAT rate may be empty** (`vatRate: Pct2 | null`): a new line takes the card's rate, else
+  its nearest group's, else the company's. A new card has none by default (it was %20); left out of a
+  save, the card keeps its own. 0 % is a rate, not an empty one.
+- **`createProductService` requires `companyRate`**: `() => Pct2 | null`, null for a program without VAT.
+- `variants.get()` answers `product.vat` (`sale` and `purchase`) in place of `product.vatRate`.
+  `barcodes.lookup` still answers `vatRate`, the resolved rate of the purpose asked.
+- `PRODUCT_FIELDS.vat_rate` is optional and has no default.
+- Schema step 7: `product_product.vat_rate` takes NULL. Every card keeps the rate it has.
+
+### Added
+
+- A group's `vatRate`, `purchaseVatRate` (another rate for buying) and `exemptionCode`. A removed
+  group leaves its rate with its cards and sub-groups.
+- `ProductDetail.vat`, the record row's `vat`, `service.vat.of(productId, purpose)` and
+  `service.vat.resolve(card, purpose)`: the rate, its source (`card`, `group`, `company`, `none`) and
+  the exemption reason of a 0 % one.
+- `classRate`: the rate of cards an engine keeps outside the group tree (a restaurant's materials).
+- `dropInheritedVatRates(db, sources)`: run once in the engine's own migration, it empties the rate of
+  the cards that would have the same one without it. A 20 % card in a 1 % group keeps its rate, and so
+  does a card with an exemption reason.
+
 ## [3.6.0] - 2026-12-23
 
 ### Added

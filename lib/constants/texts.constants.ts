@@ -25,6 +25,8 @@ const PRODUCT_TEXTS = {
       "Üst grup bulunamadı; silinmiş olabilir. Listeyi yenileyip yeniden seçin.",
     notFound:
       "Grup bulunamadı; silinmiş olabilir. Listeyi yenileyip yeniden seçin.",
+    vatInvalid: "KDV oranı %0 ile %100 arasında olmalı.",
+    exemptionInvalid: "İstisna kodu üç rakamdır (301, 350 gibi).",
     separator: " › ",
   },
   axes: {

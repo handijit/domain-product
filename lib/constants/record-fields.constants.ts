@@ -60,8 +60,6 @@ const PRODUCT_FIELDS = Object.freeze({
     kind: "number",
     label: "KDV oranı",
     scale: "pct2",
-    required: true,
-    default: 2000,
     min: 0,
     max: 10_000,
   },
