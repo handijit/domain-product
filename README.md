@@ -253,14 +253,14 @@ events (`ProductEvent`, `Refuse`). `@handijitcom/domain-product/sqlite` adds `Gr
 
 ### SQLite (`@handijitcom/domain-product/sqlite`)
 
-| Name                                                                                                         | What it does                                                                                                                                                                        |
-| ------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `migrateProductSchema(db, { transaction? })`, `productSchemaVersion(db)`                                     | The tables and the shipped rows, in one transaction (`product_schema`); a newer file throws `SchemaTooNewError`.                                                                    |
-| `PRODUCT_TABLES`, `PRODUCT_SCHEMA_SQL`, `PRODUCT_SCHEMA_STEPS`, `PRODUCT_SCHEMA_VERSION`                     | The declarations and the migration (5 steps; `PRODUCT_SCHEMA_SQL` is step 1).                                                                                                       |
-| `systemUnitId(symbol)`, `seedAxisId(name)`, `seedAxisValueId(axis, value)`, `fixedId`, `SEED_IDS`, `SEED_AT` | The shipped rows' fixed ids (`uuidV7From(0, SHA-256("product.<entity>                                                                                                               | <key>"))`), the same in every file. |
-| `createProductService(context, { onEvent?, texts?, codeKinds?, serialFormats?, qualityClasses?, flags? })`   | The service face (below); `codeKinds`, `serialFormats` and `qualityClasses` are a sector package's additions to the three open lists (lower-case names, `[a-z][a-z0-9_]{0,39}`).    |
-| `productRecord(context, service, options?)`                                                                  | The card as `@handijitcom/engine-kit`'s `RecordService`: `{ list, get, save, remove, restore, undoInsert }` (see [The card as an engine's record](#the-card-as-an-engines-record)). |
-| `productSearchText(row)`                                                                                     | What the store folds into a product's `search`.                                                                                                                                     |
+| Name                                                                                                         | What it does                                                                                                                                                                              |
+| ------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `migrateProductSchema(db, { transaction? })`, `productSchemaVersion(db)`                                     | The tables and the shipped rows, in one transaction (`product_schema`); a newer file throws `SchemaTooNewError`.                                                                          |
+| `PRODUCT_TABLES`, `PRODUCT_SCHEMA_SQL`, `PRODUCT_SCHEMA_STEPS`, `PRODUCT_SCHEMA_VERSION`                     | The declarations and the migration (5 steps; `PRODUCT_SCHEMA_SQL` is step 1).                                                                                                             |
+| `systemUnitId(symbol)`, `seedAxisId(name)`, `seedAxisValueId(axis, value)`, `fixedId`, `SEED_IDS`, `SEED_AT` | The shipped rows' fixed ids (`uuidV7From(0, SHA-256("product.<entity>                                                                                                                     | <key>"))`), the same in every file. |
+| `createProductService(context, { onEvent?, texts?, codeKinds?, serialFormats?, qualityClasses?, flags? })`   | The service face (below); `codeKinds`, `serialFormats` and `qualityClasses` are a sector package's additions to the three open lists (lower-case names, `[a-z][a-z0-9_]{0,39}`).          |
+| `productRecord(context, service, options?)`                                                                  | The card as `@handijitcom/engine-kit`'s `RecordService`: `{ list, get, find, save, remove, restore, undoInsert }` (see [The card as an engine's record](#the-card-as-an-engines-record)). |
+| `productSearchText(row)`                                                                                     | What the store folds into a product's `search`.                                                                                                                                           |
 
 `ProductService`:
 
@@ -459,6 +459,8 @@ const services = productRecord(context, service, {
   the key `default`) or by `products.save`. The record never drops them.
 - **Prices with VAT:** `priceIncludesVat` marks a new card, and a saved one when a price is given.
   It is true by default for a record of services and labour only.
+- **An import finds its cards** by `find`: a name, a code or the shown barcode through an index, compared
+  as `uniqueKey` compares them ("IŞIK", "ışık" and "Isik" are one); no list of the cards is read.
 - **Order:** `code`, `name` and `sale_price` (`PRODUCT_SORT_FIELDS`). Give the other text and
   number columns `sortable: false`; asked for one of them, the list comes by name.
 - **Refusals** carry the record's field names (`vat_rate`, `barcode`). A removal under an older

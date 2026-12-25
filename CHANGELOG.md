@@ -6,6 +6,13 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [4.0.1] - 2026-12-25
+
+### Fixed
+
+- `productRecord` answers `find` for the name, the code and the shown barcode, by an index and as `uniqueKey`
+  compares them. An import of an engine no longer reads every card to see whether a product is there already.
+
 ## [4.0.0] - 2026-12-24
 
 ### Changed

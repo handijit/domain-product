@@ -1,5 +1,5 @@
 import type { FieldIssue } from "@handijitcom/data";
-import { uniqueKey } from "@handijitcom/data";
+import { searchText, uniqueKey } from "@handijitcom/data";
 import type { DataContext } from "@handijitcom/data/sqlite";
 
 import {
@@ -57,6 +57,14 @@ type ProductRecord = {
     readonly total: number;
   };
   readonly get: (id: string) => ProductRecordRow | null;
+  /**
+   * The live cards whose name, code or shown barcode is `value` as `uniqueKey` compares it, found
+   * by an index; undefined for another field. An import asks it for every row.
+   */
+  readonly find: (
+    field: string,
+    value: string
+  ) => readonly string[] | undefined;
   readonly save: (
     save: ProductRecordSave,
     previous: ProductRecordRow | null
@@ -188,6 +196,8 @@ const asRecordRefusal = (error: unknown): unknown => {
     cause: error,
   });
 };
+
+const idOf = ({ id }: { readonly id: string }): string => id;
 
 const textOf = (value: unknown): string =>
   typeof value === "string" ? value : "";
@@ -392,6 +402,64 @@ const productRecord = (
     };
   };
 
+  const KINDS_SQL = "p.kind IN (SELECT value FROM json_each(?))";
+  const kindList = JSON.stringify(kinds);
+
+  /**
+   * The cards of a name. Two names of one key have the same words in the same order, so the search
+   * index gives the few that may match; the key then decides (`name_sort` keeps "Çay" and "ÇAY"
+   * apart). A name without a letter or digit the index keeps is looked for among all of them.
+   */
+  const namedAs = (value: string): string[] => {
+    const key = uniqueKey(value);
+    const words = searchText(value);
+    const rows = db
+      .prepare(
+        `SELECT p.id, p.name FROM ${
+          words === ""
+            ? "product_product p WHERE"
+            : `product_product_fts f JOIN product_search_row r ON r.rowid = f.rowid
+             JOIN product_product p ON p.id = r.product_id WHERE product_product_fts MATCH ? AND`
+        } p.deleted_at IS NULL AND ${KINDS_SQL} ORDER BY p.name_sort, p.id`
+      )
+      .all(...(words === "" ? [] : [`"${words}"`]), kindList) as {
+      id: string;
+      name: string;
+    }[];
+    return rows.filter(({ name }) => uniqueKey(name) === key).map(idOf);
+  };
+
+  const codedAs = (value: string): string[] =>
+    (
+      db
+        .prepare(
+          `SELECT p.id FROM product_product p WHERE p.code_key = ? AND p.deleted_at IS NULL AND ${KINDS_SQL}`
+        )
+        .all(uniqueKey(value), kindList) as { id: string }[]
+    ).map(idOf);
+
+  /** The card whose shown barcode it is: a carton's or another variant's is not on the record. */
+  const barcodedAs = (value: string): string[] => {
+    const key = uniqueKey(value);
+    const rows = db
+      .prepare(
+        `SELECT v.product_id AS id FROM product_barcode b JOIN product_variant v ON v.id = b.variant_id
+         WHERE b.code_key = ? AND b.deleted_at IS NULL AND v.deleted_at IS NULL`
+      )
+      .all(key) as { id: string }[];
+    return rows.map(idOf).filter((id) => {
+      const card = cardOf(id);
+      const shown = card === null ? undefined : ownBarcode(card);
+      return shown !== undefined && uniqueKey(shown.code) === key;
+    });
+  };
+
+  const FINDS: ReadonlyMap<string, (value: string) => string[]> = new Map([
+    ["name", namedAs],
+    ["code", codedAs],
+    ["barcode", barcodedAs],
+  ]);
+
   /** The unit of a symbol: the card's own, else a live one of the file. */
   const unitOf = (value: unknown, card: ProductDetail | null): UnitId => {
     const symbol = textOf(value).trim() || "adet";
@@ -554,6 +622,7 @@ const productRecord = (
   return Object.freeze({
     list,
     get,
+    find: (field, value) => FINDS.get(field)?.(value),
     save,
     restore,
     remove: (item) => {

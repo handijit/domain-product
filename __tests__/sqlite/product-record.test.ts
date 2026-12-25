@@ -1,6 +1,7 @@
+import { uniqueKey } from "@handijitcom/data";
 import { defineRecord } from "@handijitcom/engine-kit";
 import type { RecordDefinition, RecordService } from "@handijitcom/engine-kit";
-import { describe, expect, expectTypeOf, it } from "vitest";
+import { describe, expect, expectTypeOf, it, vi } from "vitest";
 
 import { PRODUCT_SORT_FIELDS, replaceFirstCode } from "../../lib/index";
 import { productRecord } from "../../lib/sqlite";
@@ -721,6 +722,123 @@ describe("removing a card and taking an import back", () => {
       status: "active",
     });
     log.clear();
+  });
+});
+
+describe("finding a card for an import", () => {
+  const idOf = (rows: readonly Row[], code: string) =>
+    rows.find((row) => row.code === code)?.id;
+
+  it("finds a name as a unique key compares it: letters, case and spaces", () => {
+    const { save, record, call } = openRecord(PRODUCT);
+    const NAMES = [
+      "Işık  Çubuğu",
+      "ISIK CUBUGU",
+      "Işık Çubuğu 2",
+      "Işık",
+      "Çubuğu Işık",
+      "A-1 vida",
+      "A1 vida",
+      "A 1 vida",
+      "%",
+      "Чай",
+      "Çay bardağı".normalize("NFD"),
+      "Bir iki üç dört beş altı yedi sekiz dokuz",
+      "Bir iki üç dört beş altı yedi sekiz on",
+    ];
+    const rows = NAMES.map((name, at) =>
+      save({ code: `N${String(at)}`, name })
+    );
+    // The word is in this card's code and brand, not its name.
+    save({ code: "ISIK", name: "Lamba", brand: "Işık" });
+    const gone = save({ code: "GONE", name: "Silinen" });
+    call("remove", { id: gone.id, version: gone.version });
+    const asked = [
+      ...NAMES,
+      ...NAMES.map((name) => name.toUpperCase()),
+      " ışık   çubuğu ",
+      "IŞIK ÇUBUĞU",
+      "işik çubugu",
+      "çay BARDAĞI",
+      "yok",
+      "",
+    ];
+    for (const value of asked)
+      expect(new Set(record.find("name", value)), value).toEqual(
+        new Set(
+          rows
+            .filter(
+              ({ name }) => uniqueKey(name as string) === uniqueKey(value)
+            )
+            .map(({ id }) => id)
+        )
+      );
+    expect(record.find("name", "ışık çubuğu")).toHaveLength(2);
+    expect(record.find("name", "Silinen")).toEqual([]);
+    call("restore", { id: gone.id, version: gone.version + 1 });
+    expect(record.find("name", "SİLİNEN")).toEqual([gone.id]);
+  });
+
+  it("finds a code and the barcode the record shows, of its own kinds only", () => {
+    const { save, record, data, service } = openRecord(PRODUCT);
+    const tea = save({ code: "Çay-1", name: "Çay", barcode: "abc-9" });
+    expect(record.find("code", " cay-1 ")).toEqual([tea.id]);
+    expect(record.find("code", "cay1")).toEqual([]);
+    expect(record.find("barcode", "ABC-9")).toEqual([tea.id]);
+    expect(record.find("barcode", "ABC-8")).toEqual([]);
+    expect(record.find("brand", "x")).toBeUndefined();
+    // A carton's barcode is not the one the record shows.
+    const carton = service.products.save({
+      ...productInput("KOLI"),
+      units: [{ unitId: unit("koli"), factor: q(40_000) }],
+      barcodes: [{ code: "555", variantKey: "default", unitId: unit("koli") }],
+    });
+    expect(record.get(carton)).toMatchObject({ barcode: null });
+    expect(record.find("barcode", "555")).toEqual([]);
+    const services = productRecord(data, service, { kinds: ["service"] });
+    expect(services.find("name", "Çay")).toEqual([]);
+    expect(services.find("code", "Çay-1")).toEqual([]);
+    expect(services.find("barcode", "abc-9")).toEqual([]);
+  });
+
+  it("an import finds its cards without listing them", () => {
+    const opened = openService();
+    const listed = vi.fn(opened.service.products.list);
+    const { save, call, list } = openRecord(
+      { ...PRODUCT, import: { key: "code", duplicates: ["barcode"] } },
+      {},
+      {
+        ...opened,
+        service: {
+          ...opened.service,
+          products: { ...opened.service.products, list: listed },
+        },
+      }
+    );
+    save({ code: "K1", name: "Kalem", barcode: "111" });
+    save({ code: "K2", name: "Defter", barcode: "222" });
+    const request = {
+      fileName: "urunler.xlsx",
+      rows: [
+        ["K1", "Kalem mavi", "111"],
+        ["Y1", "DEFTER", null],
+        ["Y2", "Silgi", "111"],
+        ["Y3", "Cetvel", null],
+      ],
+      mapping: { code: 0, name: 1, barcode: 2 },
+    };
+    const { rows } = call<{ rows: Record<string, unknown>[] }>(
+      "import-preview",
+      request
+    );
+    expect(listed).not.toHaveBeenCalled();
+    const known = list().rows;
+    expect(rows).toMatchObject([
+      { action: "update", id: idOf(known, "K1") },
+      { candidates: [{ id: idOf(known, "K2"), fields: ["name"] }] },
+      { candidates: [{ id: idOf(known, "K1"), fields: ["barcode"] }] },
+      { action: "create", candidates: [] },
+    ]);
   });
 });
 
